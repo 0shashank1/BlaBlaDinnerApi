@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="BlaBlaDinner.Api/BlaBlaDinner.Api.csproj" />
+  <Project Path="BlaBlaDinner.Application/BlaBlaDinner.Application.csproj" />
+  <Project Path="BlaBlaDinner.Contracts/BlaBlaDinner.Contracts.csproj" />
+  <Project Path="BlaBlaDinner.Domain/BlaBlaDinner.Domain.csproj" />
+  <Project Path="BlaBlaDinner.Infrastructure/BlaBlaDinner.Infrastructure.csproj" />
+</Solution>

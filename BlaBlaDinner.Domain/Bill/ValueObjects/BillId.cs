@@ -1,0 +1,24 @@
+using BlaBlaDinner.Domain.Common.Models;
+
+namespace BlaBlaDinner.Domain.Bill.ValueObjects;
+
+public sealed class BillId : ValueObject
+{
+    Guid Value { get; }
+
+    BillId(Guid value)
+    {
+        Value = value;
+    }
+
+    public static BillId CreateUnique()
+    {
+        return new BillId(Guid.NewGuid());
+    }
+
+
+    public override IEnumerable<object> GetEqualityComponents()
+    {
+        yield return Value;
+    }
+}

@@ -1,0 +1,24 @@
+using BlaBlaDinner.Domain.Common.Models;
+
+namespace BlaBlaDinner.Domain.Guest.ValueObjects;
+
+public sealed class GuestId : ValueObject
+{
+    Guid Value { get; }
+
+    GuestId(Guid value)
+    {
+        Value = value;
+    }
+
+    public static GuestId CreateUnique()
+    {
+        return new GuestId(Guid.NewGuid());
+    }
+
+
+    public override IEnumerable<object> GetEqualityComponents()
+    {
+        yield return Value;
+    }
+}

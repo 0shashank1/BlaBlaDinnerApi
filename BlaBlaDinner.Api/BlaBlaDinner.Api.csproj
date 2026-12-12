@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>5a6e6348-f0ac-4013-8f6d-582de0490bad</UserSecretsId>
+  </PropertyGroup>
+
+
+  <ItemGroup>
+    <ProjectReference Include="..\BlaBlaDinner.Contracts\BlaBlaDinner.Contracts.csproj" />
+    <ProjectReference Include="..\BlaBlaDinner.Application\BlaBlaDinner.Application.csproj" />
+    <ProjectReference Include="..\BlaBlaDinner.Infrastructure\BlaBlaDinner.Infrastructure.csproj" />
+  </ItemGroup>
+
+
+  <ItemGroup>
+    <PackageReference Include="Mapster" Version="10.0.14" />
+    <PackageReference Include="Mapster.DependencyInjection" Version="10.0.14" />
+  </ItemGroup>
+
+</Project>

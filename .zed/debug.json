@@ -1,0 +1,14 @@
+[
+  {
+    "label": "WebAPI - Debug",
+    "adapter": "netcoredbg",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/ShortUrl.Api/bin/Debug/net10.0/ShortUrl.Api.dll",
+    "cwd": "$ZED_WORKTREE_ROOT/ShortUrl.Api",
+    "args": [],
+    "stopOnEntry": false,
+    "env": {
+      "ASPNETCORE_ENVIRONMENT": "Development"
+    }
+  }
+]
