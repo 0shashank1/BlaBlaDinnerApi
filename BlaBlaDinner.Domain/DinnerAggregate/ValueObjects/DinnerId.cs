@@ -1,19 +1,19 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Dinner.ValueObjects;
+namespace BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 
-public sealed class ReservationId : ValueObject
+public sealed class DinnerId : ValueObject
 {
     Guid Value { get; }
 
-    ReservationId(Guid value)
+    DinnerId(Guid value)
     {
         Value = value;
     }
 
-    public static ReservationId CreateUnique()
+    public static DinnerId CreateUnique()
     {
-        return new ReservationId(Guid.NewGuid());
+        return new DinnerId(Guid.NewGuid());
     }
 
 

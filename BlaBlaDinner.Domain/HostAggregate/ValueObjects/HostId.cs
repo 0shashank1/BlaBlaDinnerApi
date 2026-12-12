@@ -1,19 +1,19 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Guest.ValueObjects;
+namespace BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 
-public sealed class GuestId : ValueObject
+public sealed class HostId : ValueObject
 {
     Guid Value { get; }
 
-    GuestId(Guid value)
+    HostId(Guid value)
     {
         Value = value;
     }
 
-    public static GuestId CreateUnique()
+    public static HostId CreateUnique()
     {
-        return new GuestId(Guid.NewGuid());
+        return new HostId(Guid.NewGuid());
     }
 
 

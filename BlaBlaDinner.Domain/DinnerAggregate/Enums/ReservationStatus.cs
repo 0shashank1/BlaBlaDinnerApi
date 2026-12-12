@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Dinner.Enums;
+namespace BlaBlaDinner.Domain.DinnerAggregate.Enums;
 
 
 

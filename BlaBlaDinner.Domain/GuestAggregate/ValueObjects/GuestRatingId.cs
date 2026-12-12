@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Guest.ValueObjects;
+namespace BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
 
 public sealed class GuestRatingId : ValueObject
 {

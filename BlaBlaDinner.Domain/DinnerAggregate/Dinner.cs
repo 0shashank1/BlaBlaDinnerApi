@@ -1,12 +1,12 @@
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
-using BlaBlaDinner.Domain.Dinner.Entities;
-using BlaBlaDinner.Domain.Dinner.Enums;
-using BlaBlaDinner.Domain.Dinner.ValueObjects;
-using BlaBlaDinner.Domain.Host.ValueObjects;
-using BlaBlaDinner.Domain.Menu.ValueObjects;
+using BlaBlaDinner.Domain.DinnerAggregate.Entities;
+using BlaBlaDinner.Domain.DinnerAggregate.Enums;
+using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
+using BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.Dinner;
+namespace BlaBlaDinner.Domain.DinnerAggregate;
 
 public sealed class Dinner : AggregateRoot<DinnerId>
 {

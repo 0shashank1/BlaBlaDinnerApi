@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Dinner.ValueObjects;
+namespace BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 
 public sealed class Location : ValueObject
 {

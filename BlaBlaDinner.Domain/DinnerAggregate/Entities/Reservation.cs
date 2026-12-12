@@ -1,10 +1,10 @@
 using BlaBlaDinner.Domain.Bill.ValueObjects;
 using BlaBlaDinner.Domain.Common.Models;
-using BlaBlaDinner.Domain.Dinner.Enums;
-using BlaBlaDinner.Domain.Dinner.ValueObjects;
-using BlaBlaDinner.Domain.Guest.ValueObjects;
+using BlaBlaDinner.Domain.DinnerAggregate.Enums;
+using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.Dinner.Entities;
+namespace BlaBlaDinner.Domain.DinnerAggregate.Entities;
 
 
 public sealed class Reservation : Entity<ReservationId>

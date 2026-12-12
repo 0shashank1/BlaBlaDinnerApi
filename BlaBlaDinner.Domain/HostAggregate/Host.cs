@@ -1,11 +1,11 @@
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
-using BlaBlaDinner.Domain.Dinner.ValueObjects;
-using BlaBlaDinner.Domain.Host.ValueObjects;
-using BlaBlaDinner.Domain.Menu.ValueObjects;
-using BlaBlaDinner.Domain.User;
+using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
+using BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
+using BlaBlaDinner.Domain.UserAggregate;
 
-namespace BlaBlaDinner.Domain.Host;
+namespace BlaBlaDinner.Domain.HostAggregate;
 
 public sealed class Host : AggregateRoot<HostId>
 {
