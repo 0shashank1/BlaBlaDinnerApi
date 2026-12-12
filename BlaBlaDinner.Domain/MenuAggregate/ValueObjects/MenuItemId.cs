@@ -1,19 +1,19 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Menu.ValueObjects;
+namespace BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
 
-public sealed class MenuSectionId : ValueObject
+public sealed class MenuItemId : ValueObject
 {
     Guid Value { get; }
 
-    MenuSectionId(Guid value)
+    MenuItemId(Guid value)
     {
         Value = value;
     }
 
-    public static MenuSectionId CreateUnique()
+    public static MenuItemId CreateUnique()
     {
-        return new MenuSectionId(Guid.NewGuid());
+        return new MenuItemId(Guid.NewGuid());
     }
 
 

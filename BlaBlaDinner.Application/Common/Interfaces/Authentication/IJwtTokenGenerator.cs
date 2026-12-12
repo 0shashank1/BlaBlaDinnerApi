@@ -1,4 +1,4 @@
-using BlaBlaDinner.Domain.User;
+using BlaBlaDinner.Domain.UserAggregate;
 
 namespace BlaBlaDinner.Application.Common.Interfaces.Authentication;
 

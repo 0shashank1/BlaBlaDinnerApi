@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.User;
+namespace BlaBlaDinner.Domain.UserAggregate;
 
 public class User : AggregateRoot<UserId>
 {

@@ -1,7 +1,7 @@
 using BlaBlaDinner.Domain.Common.Models;
-using BlaBlaDinner.Domain.Menu.ValueObjects;
+using BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.Menu.Entities;
+namespace BlaBlaDinner.Domain.MenuAggregate.Entities;
 
 public sealed class MenuItem : Entity<MenuItemId>
 {

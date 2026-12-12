@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using BlaBlaDinner.Application.Common.Interfaces.Authentication;
 using BlaBlaDinner.Application.Common.Interfaces.Services;
-using BlaBlaDinner.Domain.User;
+using BlaBlaDinner.Domain.UserAggregate;
 
 namespace BlaBlaDinner.Infrastructure.Authentication;
 

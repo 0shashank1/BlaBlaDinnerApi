@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Menu.ValueObjects;
+namespace BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
 
 public sealed class MenuId : ValueObject
 {

@@ -4,7 +4,7 @@ using BlaBlaDinner.Application.Authentication.Common;
 using BlaBlaDinner.Application.Common.Interfaces.Authentication;
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Domain.Common.Errors;
-using BlaBlaDinner.Domain.User;
+using BlaBlaDinner.Domain.UserAggregate;
 
 namespace BlaBlaDinner.Application.Authentication.Commands.Register;
 

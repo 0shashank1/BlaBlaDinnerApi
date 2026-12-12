@@ -1,12 +1,12 @@
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
-using BlaBlaDinner.Domain.Dinner.ValueObjects;
-using BlaBlaDinner.Domain.Guest.ValueObjects;
-using BlaBlaDinner.Domain.Host.ValueObjects;
-using BlaBlaDinner.Domain.Menu.ValueObjects;
-using BlaBlaDinner.Domain.MenuReview.ValueObjects;
+using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
+using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
+using BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
+using BlaBlaDinner.Domain.MenuReviewAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.MenuReview;
+namespace BlaBlaDinner.Domain.MenuReviewAggregate;
 
 public sealed class MenuReview : AggregateRoot<MenuReviewId>
 {

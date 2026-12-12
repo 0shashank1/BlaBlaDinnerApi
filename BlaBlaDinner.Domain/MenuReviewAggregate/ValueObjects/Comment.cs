@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.MenuReview.ValueObjects;
+namespace BlaBlaDinner.Domain.MenuReviewAggregate.ValueObjects;
 
 public sealed class Comment : ValueObject
 {

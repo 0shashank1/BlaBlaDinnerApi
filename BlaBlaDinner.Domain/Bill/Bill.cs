@@ -1,9 +1,9 @@
 using BlaBlaDinner.Domain.Bill.ValueObjects;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
-using BlaBlaDinner.Domain.Dinner.ValueObjects;
-using BlaBlaDinner.Domain.Guest.ValueObjects;
-using BlaBlaDinner.Domain.Host.ValueObjects;
+using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
+using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 
 namespace BlaBlaDinner.Domain.Bill;
 
