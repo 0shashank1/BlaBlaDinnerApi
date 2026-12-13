@@ -5,8 +5,6 @@ namespace BlaBlaDinner.Domain.MenuAggregate.Entities;
 
 public sealed class MenuItem : Entity<MenuItemId>
 {
-
-
     public string Name { get; }
 
     public string Description { get; }

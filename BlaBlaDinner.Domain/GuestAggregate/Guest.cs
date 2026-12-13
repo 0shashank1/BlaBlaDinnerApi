@@ -11,8 +11,30 @@ namespace BlaBlaDinner.Domain.GuestAggregate;
 public sealed class Guest : AggregateRoot<GuestId>
 {
 
-    public Guest(GuestId id) : base(id)
+    private Guest(GuestId id, string firstName,
+        string lastName,
+        Url profileImage,
+        Rating averageRating,
+        UserId userId,
+        List<DinnerId> upComingDinnerIds,
+        List<DinnerId> pastDinnerIds,
+        List<DinnerId> pendingDinnerIds,
+        List<BillId> billIds,
+        List<MenuReviewId> menuReviewIds,
+        List<GuestRatingId> guestRatingIds) : base(id)
     {
+        FirstName = firstName;
+        LastName = lastName;
+        ProfileImage = profileImage;
+        AverageRating = averageRating;
+        UserId = userId;
+        _upComingDinnerIds = upComingDinnerIds;
+        _pastDinnerIds = pastDinnerIds;
+        _pendingDinnerIds = pendingDinnerIds;
+        _billIds = billIds;
+        _menuReviewIds = menuReviewIds;
+        _guestRatingIds = guestRatingIds;
+
     }
 
     public string FirstName { get; }
@@ -25,17 +47,17 @@ public sealed class Guest : AggregateRoot<GuestId>
 
     public UserId UserId { get; }
 
-    private readonly List<DinnerId> _upComingDinnerIds = new();
+    private readonly List<DinnerId> _upComingDinnerIds = [];
 
-    private readonly List<DinnerId> _pastDinnerIds = new();
+    private readonly List<DinnerId> _pastDinnerIds = [];
 
-    private readonly List<DinnerId> _pendingDinnerIds = new();
+    private readonly List<DinnerId> _pendingDinnerIds = [];
 
-    private readonly List<BillId> _billIds = new();
+    private readonly List<BillId> _billIds = [];
 
-    private readonly List<MenuReviewId> _menuReviewIds = new();
+    private readonly List<MenuReviewId> _menuReviewIds = [];
 
-    private readonly List<GuestRatingId> _guestRatingIds = new();
+    private readonly List<GuestRatingId> _guestRatingIds = [];
 
 
     public DateTime CreatedDateTime { get; }
@@ -56,4 +78,20 @@ public sealed class Guest : AggregateRoot<GuestId>
     public IReadOnlyList<GuestRatingId> GuestRatingIds => _guestRatingIds.AsReadOnly();
 
 
+
+    public static Guest Create(string firstName, string lastName, Url profileImage, UserId userId)
+    {
+        return new Guest(GuestId.CreateUnique(),
+            firstName,
+            lastName,
+            profileImage,
+            Rating.Create(0),
+            userId,
+            [],
+            [],
+            [],
+            [],
+            [],
+            []);
+    }
 }

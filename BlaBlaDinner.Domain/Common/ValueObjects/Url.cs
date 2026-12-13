@@ -5,11 +5,10 @@ namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
 public sealed class Url : ValueObject
 {
-    string Value { get; }
+    public string Value { get; }
 
-    Url(string value)
+    private Url(string value)
     {
-
         Value = value;
     }
 

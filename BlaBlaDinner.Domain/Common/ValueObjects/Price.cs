@@ -4,12 +4,12 @@ namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
 public sealed class Price : ValueObject
 {
-    decimal Value { get; }
+    public decimal Value { get; }
 
-    string Currency { get; }
+    public string Currency { get; }
 
 
-    Price(string currency, decimal value)
+    private Price(string currency, decimal value)
     {
         Currency = currency;
         Value = value;

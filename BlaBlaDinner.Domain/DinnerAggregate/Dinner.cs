@@ -10,10 +10,49 @@ namespace BlaBlaDinner.Domain.DinnerAggregate;
 
 public sealed class Dinner : AggregateRoot<DinnerId>
 {
-    public Dinner(DinnerId id) : base(id)
-    {
-    }
 
+    private Dinner(
+        DinnerId id,
+        string name,
+        string description,
+        DateTime startDateTime,
+        DateTime endDateTime,
+        DateTime startedDateTime,
+        DateTime endedDateTime,
+        Status status,
+        bool isPublic,
+        int maxGuests,
+        Price price,
+        HostId hostId,
+        MenuId menuId,
+        Url imageUrl,
+        Rating averageRating,
+        Location location,
+        List<Reservation> reservations,
+        DateTime createdDateTime,
+        DateTime updatedDateTime
+    ) : base(id)
+    {
+        Name  = name;
+        Description = description;
+        StartDateTime = startDateTime;
+        EndDateTime = endDateTime;
+        StartedDateTime = startedDateTime;
+        EndedDateTime = endedDateTime;
+        Status = status;
+        IsPublic = isPublic;
+        MaxGuests = maxGuests;
+        Price = price;
+        HostId = hostId;
+        MenuId = menuId;
+        ImageUrl = imageUrl;
+        AverageRating = averageRating;
+        Location = location;
+        _reservations = reservations;
+        CreatedDateTime = createdDateTime;
+        UpdatedDateTime = updatedDateTime;
+
+    }
     public string Name { get; }
 
     public string Description { get; }
@@ -28,9 +67,9 @@ public sealed class Dinner : AggregateRoot<DinnerId>
 
     public Status Status { get; }
 
-    public bool IsPublic { get; } = true;
+    public bool IsPublic { get; }
 
-    public int MaxGuests { get; } = 10;
+    public int MaxGuests { get; }
 
     public Price Price { get; }
 
@@ -44,15 +83,52 @@ public sealed class Dinner : AggregateRoot<DinnerId>
 
     public Location Location { get; }
 
-    private readonly List<Reservation> _reservation = new();
+    private readonly List<Reservation> _reservations;
 
-    public IReadOnlyList<Reservation> Reservations => _reservation.AsReadOnly();
+    public IReadOnlyList<Reservation> Reservations => _reservations.AsReadOnly();
 
     public DateTime CreatedDateTime { get; }
 
     public DateTime UpdatedDateTime { get; }
 
 
+    public static Dinner Create(
+        string name,
+        string description,
+        DateTime startDateTime,
+        DateTime endDateTime,
+        Status status,
+        bool isPublic,
+        int maxGuests,
+        Price price,
+        HostId hostId,
+        MenuId menuId,
+        Url imageUrl,
+        Rating averageRating,
+        Location location)
+    {
+        return new Dinner(
+            DinnerId.CreateUnique(),
+            name,
+            description,
+            startDateTime,
+            endDateTime,
+            DateTime.MinValue,
+            DateTime.MinValue,
+            status,
+            isPublic,
+            maxGuests,
+            price,
+            hostId,
+            menuId,
+            imageUrl,
+            Rating.Create(0),
+            location,
+            [],
+            DateTime.UtcNow,
+            DateTime.UtcNow
+        );
+    }
 
 
 }

@@ -9,11 +9,11 @@ namespace BlaBlaDinner.Domain.MenuAggregate;
 
 public sealed class Menu : AggregateRoot<MenuId>
 {
-    private readonly List<MenuSection> _sections = new();
+    private readonly List<MenuSection> _sections = [];
 
-    private readonly List<DinnerId> _dinnerIds = new();
+    private readonly List<DinnerId> _dinnerIds = [];
 
-    private readonly List<MenuReviewId> menuReviewIds = new();
+    private readonly List<MenuReviewId> menuReviewIds = [];
 
     public string Name { get; }
 
@@ -33,18 +33,33 @@ public sealed class Menu : AggregateRoot<MenuId>
 
     public DateTime UpdatedDateTime { get; }
 
-    private Menu(MenuId id, string name, string description, HostId hostId, DateTime createdDateTime, DateTime updatedDateTime) : base(id)
+    private Menu(MenuId id,
+        string name,
+        string description,
+        HostId hostId,
+        DateTime createdDateTime,
+        DateTime updatedDateTime,
+        List<MenuSection> sections
+    ) : base(id)
     {
         Name = name;
         Description = description;
         HostId = hostId;
+        _sections =sections;
         CreatedDateTime = createdDateTime;
         UpdatedDateTime = updatedDateTime;
     }
 
-    public static Menu Create(string name, string description, HostId hostId)
+    public static Menu Create(HostId hostId, string name, string description, List<MenuSection>? sections)
     {
-        return new Menu(MenuId.CreateUnique(), name, description, hostId, DateTime.UtcNow, DateTime.UtcNow);
+        return new Menu(MenuId.CreateUnique(),
+            name,
+            description,
+            hostId,
+            DateTime.UtcNow,
+            DateTime.UtcNow,
+            sections ?? []
+        );
     }
 
 }

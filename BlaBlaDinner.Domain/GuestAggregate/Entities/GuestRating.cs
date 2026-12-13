@@ -9,10 +9,20 @@ namespace BlaBlaDinner.Domain.GuestAggregate.Entities;
 
 public sealed class GuestRatings : Entity<GuestRatingId>
 {
-    public GuestRatings(GuestRatingId id) : base(id)
+    private GuestRatings(GuestRatingId id,
+        HostId hostId,
+        DinnerId dinnerId,
+        Rating rating,
+        DateTime createdDateTime,
+        DateTime updatedDateTime
+    ): base(id)
     {
+        HostId = hostId;
+        DinnerId = dinnerId;
+        Rating  = rating;
+        CreatedDateTime = createdDateTime;
+        UpdatedDateTime = updatedDateTime;
     }
-
     public HostId HostId { get; }
 
     public DinnerId DinnerId { get; }
@@ -24,6 +34,18 @@ public sealed class GuestRatings : Entity<GuestRatingId>
     public DateTime UpdatedDateTime { get; }
 
 
+    public static GuestRatings Create(HostId hostId,
+        DinnerId dinnerId,
+        Rating rating)
+    {
+        return new GuestRatings(GuestRatingId.CreateUnique(),
+            hostId,
+            dinnerId,
+            rating,
+            DateTime.UtcNow,
+            DateTime.UtcNow
+        );
+    }
 
 }
 

@@ -4,9 +4,9 @@ namespace BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 
 public sealed class HostId : ValueObject
 {
-    Guid Value { get; }
+    public Guid Value { get; }
 
-    HostId(Guid value)
+    private HostId(Guid value)
     {
         Value = value;
     }
@@ -14,6 +14,11 @@ public sealed class HostId : ValueObject
     public static HostId CreateUnique()
     {
         return new HostId(Guid.NewGuid());
+    }
+
+    public static HostId Create(string value)
+    {
+        return new HostId(Guid.Parse(value));
     }
 
 

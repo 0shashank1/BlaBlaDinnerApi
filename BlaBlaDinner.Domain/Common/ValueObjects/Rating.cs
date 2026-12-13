@@ -5,17 +5,16 @@ namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
 public sealed class Rating : ValueObject
 {
-    int Value { get; }
+    public decimal Value { get; }
 
-    Rating(int value)
+    private Rating(decimal value)
     {
-
         Value = value;
     }
 
-    public static Rating CreateUnique()
+    public static Rating Create(decimal value)
     {
-        return new Rating(0);
+        return new Rating(value);
     }
 
 

@@ -9,17 +9,32 @@ namespace BlaBlaDinner.Domain.DinnerAggregate.Entities;
 
 public sealed class Reservation : Entity<ReservationId>
 {
-    public Reservation(ReservationId id) : base(id)
-    {
-    }
 
+    private Reservation(ReservationId id,
+        int guestCount,
+        ReservationStatus reservationStatus,
+        GuestId guestId,
+        BillId? billId,
+        DateTime? arrivalDateTime,
+        DateTime createdDateTime,
+        DateTime updatedDateTime
+        ) : base(id)
+        {
+            GuestCount = guestCount;
+            ReservationStatus = reservationStatus;
+            GuestId = guestId;
+            BillId = billId;
+            ArrivalDateTime  = arrivalDateTime;
+            CreatedDateTime = createdDateTime;
+            UpdatedDateTime = updatedDateTime;
+        }
     public int GuestCount { get; }
 
     public ReservationStatus ReservationStatus { get; }
 
     public GuestId GuestId { get; }
 
-    public BillId BillId { get; }
+    public BillId? BillId { get; }
 
     public DateTime? ArrivalDateTime { get; }
 
@@ -27,19 +42,18 @@ public sealed class Reservation : Entity<ReservationId>
 
     public DateTime UpdatedDateTime { get; }
 
-
+    public static Reservation Create(int guestCount, GuestId guestId)
+    {
+        return new Reservation(
+            ReservationId.CreateUnique(),
+            guestCount,
+            ReservationStatus.Pending,
+            guestId,
+            null,
+            null,
+            DateTime.UtcNow,
+            DateTime.UtcNow
+        );
+    }
 
 }
-
-//
-//
-// {
-//     "id": { "value": "00000000-0000-0000-0000-000000000000" },
-//     "guestCount": 2,
-//     "reservationStatus": "Reserved", // PendingGuestConfirmation, Reserved, Cancelled
-//     "guestId": { "value": "00000000-0000-0000-0000-000000000000" },
-//     "billId": { "value": "00000000-0000-0000-0000-000000000000 }",
-//     "arrivalDateTime": null,
-//     "createdDateTime": "2020-01-01T00:00:00.0000000Z",
-//     "updatedDateTime": "2020-01-01T00:00:00.0000000Z"
-// }

@@ -7,13 +7,32 @@ using BlaBlaDinner.Domain.UserAggregate;
 
 namespace BlaBlaDinner.Domain.HostAggregate;
 
-public sealed class Host : AggregateRoot<HostId>
+public sealed class Host: AggregateRoot<HostId>
 {
+    private Host(HostId id,
+        string firstName,
+        string lastName,
+        Url profileImage,
+        Rating averageRating,
+        UserId userId,
+        List<MenuId> menuIds,
+        List<DinnerId> dinnerIds,
+        DateTime createdDateTime,
+        DateTime updatedDateTime
 
-    public Host(HostId id) : base(id)
+    ) : base(id)
     {
-    }
+        FirstName = firstName;
+        LastName = lastName;
+        ProfileImage = profileImage;
+        AverageRating = averageRating;
+        UserId = userId;
+        _menuIds = menuIds;
+        _dinnerIds = dinnerIds;
+        CreatedDateTime = createdDateTime;
+        UpdatedDateTime = updatedDateTime;
 
+    }
     public string FirstName { get; }
 
     public string LastName { get; }
@@ -24,9 +43,9 @@ public sealed class Host : AggregateRoot<HostId>
 
     public UserId UserId { get; }
 
-    private readonly List<MenuId> _menuIds = new();
+    private readonly List<MenuId> _menuIds;
 
-    private readonly List<DinnerId> _dinnerIds = new();
+    private readonly List<DinnerId> _dinnerIds;
 
     public IReadOnlyList<MenuId> MenuIds => _menuIds.AsReadOnly();
 
@@ -36,7 +55,20 @@ public sealed class Host : AggregateRoot<HostId>
 
     public DateTime UpdatedDateTime { get; }
 
-
+    public static Host Create(string firstName, string lastName, Url profileImage, UserId userId)
+    {
+        return new Host(HostId.CreateUnique(),
+            firstName,
+            lastName,
+            profileImage,
+            Rating.Create(0),
+            userId,
+            [],
+            [],
+            DateTime.UtcNow,
+            DateTime.UtcNow
+        );
+    }
 
 
 }

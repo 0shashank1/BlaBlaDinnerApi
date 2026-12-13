@@ -4,7 +4,7 @@ namespace BlaBlaDinner.Domain.Bill.ValueObjects;
 
 public sealed class BillId : ValueObject
 {
-    Guid Value { get; }
+    public Guid Value { get; }
 
     BillId(Guid value)
     {

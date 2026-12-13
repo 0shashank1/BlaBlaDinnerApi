@@ -4,9 +4,9 @@ namespace BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
 
 public sealed class GuestRatingId : ValueObject
 {
-    Guid Value { get; }
+    public Guid Value { get; }
 
-    GuestRatingId(Guid value)
+    private GuestRatingId(Guid value)
     {
         Value = value;
     }

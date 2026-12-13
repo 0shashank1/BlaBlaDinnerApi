@@ -4,15 +4,15 @@ namespace BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 
 public sealed class Location : ValueObject
 {
-    string Name { get; }
+    public string Name { get; }
 
-    string Address { get; }
+    public string Address { get; }
 
-    decimal Latitude { get; }
+    public decimal Latitude { get; }
 
-    decimal Longitude { get; }
+    public decimal Longitude { get; }
 
-    Location(string name, string address, decimal latitude, decimal longitude)
+    private Location(string name, string address, decimal latitude, decimal longitude)
     {
         Name = name;
         Address = address;
@@ -21,9 +21,9 @@ public sealed class Location : ValueObject
     }
 
 
-    public static Location CreateLocation()
+    public static Location CreateLocation(string name, string address, decimal latitude, decimal longitude)
     {
-        return new Location("Dan's Pizza Place", "Berlin, Germany", 52.520008m, 13.404954m);
+        return new Location(name, address, latitude, longitude);
     }
 
 
@@ -36,11 +36,3 @@ public sealed class Location : ValueObject
 
     }
 }
-
-//
-// "location": {
-//     "name": "Dan's Pizza Place",
-//     "address": "Berlin, Germany",
-//     "latitude": 52.520008,
-//     "longitude": 13.404954
-// },

@@ -4,7 +4,7 @@ namespace BlaBlaDinner.Domain.UserAggregate;
 
 public sealed class UserId : ValueObject
 {
-    Guid Value { get; }
+    public Guid Value { get; }
 
     UserId(Guid value)
     {

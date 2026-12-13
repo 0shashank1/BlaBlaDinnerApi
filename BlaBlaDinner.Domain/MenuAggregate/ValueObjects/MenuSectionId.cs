@@ -4,9 +4,9 @@ namespace BlaBlaDinner.Domain.MenuAggregate.ValueObjects;
 
 public sealed class MenuSectionId : ValueObject
 {
-    Guid Value { get; }
+    public Guid Value { get; }
 
-    MenuSectionId(Guid value)
+    private MenuSectionId(Guid value)
     {
         Value = value;
     }

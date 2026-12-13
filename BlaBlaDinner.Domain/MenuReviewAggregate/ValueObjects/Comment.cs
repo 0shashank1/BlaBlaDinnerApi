@@ -4,9 +4,9 @@ namespace BlaBlaDinner.Domain.MenuReviewAggregate.ValueObjects;
 
 public sealed class Comment : ValueObject
 {
-    String Value { get; }
+    public string Value { get; }
 
-    Comment(String value)
+    private Comment(string value)
     {
         Value = value;
     }
