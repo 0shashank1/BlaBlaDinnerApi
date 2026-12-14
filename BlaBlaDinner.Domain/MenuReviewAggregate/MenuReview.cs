@@ -11,6 +11,8 @@ namespace BlaBlaDinner.Domain.MenuReviewAggregate;
 public sealed class MenuReview : AggregateRoot<MenuReviewId>
 {
 
+    private MenuReview() {}
+
     private MenuReview(MenuReviewId id,
         Rating rating,
         Comment comment,
@@ -33,17 +35,17 @@ public sealed class MenuReview : AggregateRoot<MenuReviewId>
     }
 
 
-    public Rating Rating { get; }
+    public Rating Rating { get; } = default!;
 
-    public Comment Comment { get; }
+    public Comment Comment { get; } = default!;
 
-    public HostId HostId { get; }
+    public HostId HostId { get; } = default!;
 
-    public MenuId MenuId { get; }
+    public MenuId MenuId { get; } = default!;
 
-    public GuestId GuestId { get; }
+    public GuestId GuestId { get; } = default!;
 
-    public DinnerId DinnerId { get; }
+    public DinnerId DinnerId { get; } = default!;
 
     public DateTime CreatedDateTime { get; }
 

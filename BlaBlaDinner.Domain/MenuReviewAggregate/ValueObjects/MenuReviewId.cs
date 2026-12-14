@@ -11,6 +11,11 @@ public sealed class MenuReviewId : ValueObject
         Value = value;
     }
 
+    public static MenuReviewId Create(Guid value)
+    {
+        return new MenuReviewId(value);
+    }
+
     public static MenuReviewId CreateUnique()
     {
         return new MenuReviewId(Guid.NewGuid());

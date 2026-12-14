@@ -46,5 +46,15 @@ public class BillConfiguration : IEntityTypeConfiguration<Bill>
             value => HostId.Create(value));
 
 
+        builder.OwnsOne(b => b.Price, pb =>
+        {
+            pb.Property(p => p.Value)
+                .HasColumnName("Price");
+
+            pb.Property(p => p.Currency)
+                .HasColumnName("Currency")
+                .HasMaxLength(3);
+        });
+
     }
 }
