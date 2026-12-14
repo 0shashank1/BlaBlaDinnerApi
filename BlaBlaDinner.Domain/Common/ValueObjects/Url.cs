@@ -12,6 +12,11 @@ public sealed class Url : ValueObject
         Value = value;
     }
 
+    public static Url Create(string url)
+    {
+        return new Url(url);
+    }
+
     public static Url CreateUrl()
     {
         return new Url("");

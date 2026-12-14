@@ -9,11 +9,14 @@ namespace BlaBlaDinner.Domain.HostAggregate;
 
 public sealed class Host: AggregateRoot<HostId>
 {
+
+    private Host() {}
+
     private Host(HostId id,
         string firstName,
         string lastName,
         Url profileImage,
-        Rating averageRating,
+        AverageRating averageRating,
         UserId userId,
         List<MenuId> menuIds,
         List<DinnerId> dinnerIds,
@@ -33,19 +36,19 @@ public sealed class Host: AggregateRoot<HostId>
         UpdatedDateTime = updatedDateTime;
 
     }
-    public string FirstName { get; }
+    public string FirstName { get; } = default!;
 
-    public string LastName { get; }
+    public string LastName { get; } = default!;
 
-    public Url ProfileImage { get; }
+    public Url ProfileImage { get; } = default!;
 
-    public Rating AverageRating { get; }
+    public AverageRating AverageRating { get; } = default!;
 
-    public UserId UserId { get; }
+    public UserId UserId { get; } = default!;
 
-    private readonly List<MenuId> _menuIds;
+    private readonly List<MenuId> _menuIds = [];
 
-    private readonly List<DinnerId> _dinnerIds;
+    private readonly List<DinnerId> _dinnerIds = [];
 
     public IReadOnlyList<MenuId> MenuIds => _menuIds.AsReadOnly();
 
@@ -61,7 +64,7 @@ public sealed class Host: AggregateRoot<HostId>
             firstName,
             lastName,
             profileImage,
-            Rating.Create(0),
+            AverageRating.Create(0, 0),
             userId,
             [],
             [],

@@ -11,6 +11,11 @@ public sealed class UserId : ValueObject
         Value = value;
     }
 
+    public static UserId Create(Guid guid)
+    {
+        return new UserId(guid);
+    }
+
     public static UserId CreateUnique()
     {
         return new UserId(Guid.NewGuid());
