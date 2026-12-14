@@ -1,4 +1,4 @@
-using BlaBlaDinner.Domain.Bill.ValueObjects;
+using BlaBlaDinner.Domain.BillAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.DinnerAggregate.Enums;
 using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;

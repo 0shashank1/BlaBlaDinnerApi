@@ -1,11 +1,11 @@
-using BlaBlaDinner.Domain.Bill.ValueObjects;
+using BlaBlaDinner.Domain.BillAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
 using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
 using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.Bill;
+namespace BlaBlaDinner.Domain.BillAggregate;
 
 public sealed class Bill : AggregateRoot<BillId>
 {

@@ -1,6 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
 
-namespace BlaBlaDinner.Domain.Bill.ValueObjects;
+namespace BlaBlaDinner.Domain.BillAggregate.ValueObjects;
 
 public sealed class BillId : ValueObject
 {
