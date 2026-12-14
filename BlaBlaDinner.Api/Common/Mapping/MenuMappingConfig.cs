@@ -17,8 +17,16 @@ public class MenuMappingConfig : IRegister
 
 
         config.NewConfig<Menu, Menus.MenuResponse>()
+            .Map(dest => dest.Id, src => src.Id.Value)
+            .Map(dest => dest.AverageRating, src => src.AverageRating.Value)
+            .Map(dest => dest.HostId, src => src.HostId.Value)
+            .Map(dest => dest.DinnerIds, src => src.DinnerIds.Select(dinnerId => dinnerId.Value))
+            .Map(dest => dest.MenuReviewIds, src => src.MenuReviewIds.Select(menuReviewId => menuReviewId.Value));
+
+        config.NewConfig<MenuSection, Menus.MenuSectionResponse>()
             .Map(dest => dest.Id, src => src.Id.Value);
 
-        config.NewConfig<MenuSection, Menus.MenuSectionResponse>();
+        config.NewConfig<MenuItem, Menus.MenuItemResponse>()
+            .Map(dest => dest.Id, src => src.Id.Value);
     }
 }

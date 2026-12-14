@@ -20,6 +20,10 @@ public sealed class HostId : ValueObject
     {
         return new HostId(Guid.Parse(value));
     }
+    public static HostId Create(Guid value)
+    {
+        return new HostId(value);
+    }
 
 
     public override IEnumerable<object> GetEqualityComponents()

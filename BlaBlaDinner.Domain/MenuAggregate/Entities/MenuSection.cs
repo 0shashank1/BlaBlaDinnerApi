@@ -6,11 +6,11 @@ namespace BlaBlaDinner.Domain.MenuAggregate.Entities;
 public sealed class MenuSection : Entity<MenuSectionId>
 {
 
-    private readonly List<MenuItem> _menuItems;
+    private readonly List<MenuItem> _menuItems = [];
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
-    public string Description { get; }
+    public string Description { get; private set; }
 
     public IReadOnlyList<MenuItem> MenuItems => _menuItems.AsReadOnly();
 

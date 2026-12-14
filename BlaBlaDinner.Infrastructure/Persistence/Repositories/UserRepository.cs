@@ -1,6 +1,6 @@
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Domain.UserAggregate;
-namespace BlaBlaDinner.Infrastructure.Persistence;
+namespace BlaBlaDinner.Infrastructure.Persistence.Repositories;
 
 public class UserRepository : IUserRepository
 {

@@ -1,16 +1,17 @@
-using Microsoft.Extensions.Configuration;
-
-using Microsoft.Extensions.DependencyInjection;
+using System.Text;
 using BlaBlaDinner.Application.Common.Interfaces.Authentication;
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Application.Common.Interfaces.Services;
 using BlaBlaDinner.Infrastructure.Authentication;
 using BlaBlaDinner.Infrastructure.Persistence;
+using BlaBlaDinner.Infrastructure.Persistence.Repositories;
 using BlaBlaDinner.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using System.Text;
+using Microsoft.IdentityModel.Tokens;
 
 namespace BlaBlaDinner.Infrastructure;
 
@@ -32,6 +33,10 @@ public static class DependencyInjection
 
     private static IServiceCollection AddPersistance(this IServiceCollection services)
     {
+
+        services.AddDbContext<BlaBlaDinnerDbContext>(
+            options => options.UseNpgsql("connection string")
+        );
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IMenuRepository, MenuRepository>();
