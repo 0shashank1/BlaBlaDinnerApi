@@ -4,13 +4,13 @@ namespace BlaBlaDinner.Domain.UserAggregate;
 
 public class User : AggregateRoot<UserId>
 {
-    public string FirstName { get; } = null!;
+    public string FirstName { get; } = default!;
 
-    public string LastName { get; } = null!;
+    public string LastName { get; } = default!;
 
-    public string Email { get; } = null!;
+    public string Email { get; } = default!;
 
-    public string Password { get; } = null!;
+    public string Password { get; } = default!;
 
     private User(UserId id, string firstName, string lastName, string email, string password) : base(id)
     {

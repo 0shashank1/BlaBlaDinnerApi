@@ -11,6 +11,11 @@ public sealed class GuestId : ValueObject
         Value = value;
     }
 
+    public static GuestId Create(Guid value)
+    {
+        return new GuestId(value);
+    }
+
     public static GuestId CreateUnique()
     {
         return new GuestId(Guid.NewGuid());

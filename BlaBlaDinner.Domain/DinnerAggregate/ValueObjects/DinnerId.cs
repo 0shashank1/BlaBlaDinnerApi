@@ -11,6 +11,11 @@ public sealed class DinnerId : ValueObject
         Value = value;
     }
 
+    public static DinnerId Create(Guid value)
+    {
+        return new DinnerId(value);
+    }
+
     public static DinnerId CreateUnique()
     {
         return new DinnerId(Guid.NewGuid());

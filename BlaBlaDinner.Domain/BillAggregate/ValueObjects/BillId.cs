@@ -11,6 +11,11 @@ public sealed class BillId : ValueObject
         Value = value;
     }
 
+    public static BillId Create(Guid value)
+    {
+        return new BillId(value);
+    }
+
     public static BillId CreateUnique()
     {
         return new BillId(Guid.NewGuid());

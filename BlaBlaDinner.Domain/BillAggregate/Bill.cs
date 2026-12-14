@@ -10,6 +10,8 @@ namespace BlaBlaDinner.Domain.BillAggregate;
 public sealed class Bill : AggregateRoot<BillId>
 {
 
+    private Bill() { }
+
     private Bill (BillId id,
         DinnerId dinnerId,
         GuestId guestId,
@@ -26,13 +28,13 @@ public sealed class Bill : AggregateRoot<BillId>
         CreatedDateTime = createdDateTime;
         UpdatedDateTime = updatedDateTime;
     }
-    public DinnerId DinnerId { get; }
+    public DinnerId DinnerId { get; } = default!;
 
-    public GuestId GuestId { get; }
+    public GuestId GuestId { get; } = default!;
 
-    public HostId HostId { get; }
+    public HostId HostId { get; } = default!;
 
-    public Price Price { get; }
+    public Price Price { get; } = default!;
 
     public DateTime CreatedDateTime { get; }
 
