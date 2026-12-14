@@ -1,5 +1,3 @@
-using System.Collections;
-
 namespace BlaBlaDinner.Domain.Common.Models;
 
 public abstract class ValueObject : IEquatable<ValueObject>

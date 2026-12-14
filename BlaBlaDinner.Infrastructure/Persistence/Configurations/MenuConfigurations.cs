@@ -1,4 +1,3 @@
-using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 using BlaBlaDinner.Domain.MenuAggregate;
 using BlaBlaDinner.Domain.MenuAggregate.Entities;
@@ -61,9 +60,9 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
             ConfigureMenuSectionsTable(sb);
         });
 
-        builder.Metadata.FindNavigation(nameof(Menu.Sections))!
-            .SetPropertyAccessMode(PropertyAccessMode.Field);
-
+        builder.Navigation(m => m.Sections)
+            .HasField("_sections")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
 
     }
 
@@ -96,8 +95,11 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
             ConfigureMenuSectionItemsTable(itemBuilder);
         });
 
-        sb.Navigation(s => s.MenuItems).Metadata.SetField("_menuItems");
-        sb.Navigation(s => s.MenuItems).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+
+        sb.Navigation(s => s.MenuItems)
+            .HasField("_menuItems")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
 
 
     }
@@ -115,8 +117,8 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
             .HasColumnName("MenuItemId")
             .ValueGeneratedNever()
             .HasConversion(
-            id => id.Value,
-            value => MenuItemId.Create(value));
+                id => id.Value,
+                value => MenuItemId.Create(value));
 
         itemBuilder.Property(i => i.Name)
             .HasMaxLength(100);
@@ -144,15 +146,17 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
                 .ValueGeneratedNever();
 
         });
-        builder.Metadata.FindNavigation(nameof(Menu.DinnerIds))!
-            .SetPropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Navigation(s => s.DinnerIds)
+                .HasField("_dinnerIds")
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
 
     }
 
 
     private static void ConfigureMenuReviewIdsTable(EntityTypeBuilder<Menu> builder)
     {
-        builder.OwnsMany(m => m.DinnerIds, dib =>
+        builder.OwnsMany(m => m.MenuReviewIds, dib =>
         {
             dib.ToTable("MenuReviewIds");
 
@@ -166,8 +170,11 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
 
         });
 
-        builder.Metadata.FindNavigation(nameof(Menu.MenuReviewIds))!
-                        .SetPropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Navigation(s => s.MenuReviewIds)
+                .HasField("_menuReviewIds")
+                .UsePropertyAccessMode(PropertyAccessMode.Field);
+
 
     }
 

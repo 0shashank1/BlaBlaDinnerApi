@@ -8,12 +8,13 @@ public sealed class MenuSection : Entity<MenuSectionId>
 
     private readonly List<MenuItem> _menuItems = [];
 
-    public string Name { get; private set; }
+    public string Name { get; private set; } = default!;
 
-    public string Description { get; private set; }
+    public string Description { get; private set; } = default!;
 
     public IReadOnlyList<MenuItem> MenuItems => _menuItems.AsReadOnly();
 
+    private MenuSection() { }
 
     private MenuSection(MenuSectionId id,
         string name,

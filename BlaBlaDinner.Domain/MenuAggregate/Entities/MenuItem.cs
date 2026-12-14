@@ -5,9 +5,11 @@ namespace BlaBlaDinner.Domain.MenuAggregate.Entities;
 
 public sealed class MenuItem : Entity<MenuItemId>
 {
-    public string Name { get; private set; }
+    public string Name { get; private set; } = default!;
 
-    public string Description { get; private set; }
+    public string Description { get; private set; } = default!;
+
+    private MenuItem() { }
 
     private MenuItem(MenuItemId id, string name, string description) : base(id)
     {
