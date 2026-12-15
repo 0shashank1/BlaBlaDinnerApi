@@ -160,7 +160,7 @@ public class MenuConfigurations : IEntityTypeConfiguration<Menu>
         {
             dib.ToTable("MenuReviewIds");
 
-            dib.WithOwner().HasForeignKey("MenuReviewId");
+            dib.WithOwner().HasForeignKey("MenuId");
 
             dib.HasKey("Id");
 

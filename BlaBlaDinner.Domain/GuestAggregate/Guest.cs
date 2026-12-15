@@ -10,11 +10,12 @@ namespace BlaBlaDinner.Domain.GuestAggregate;
 
 public sealed class Guest : AggregateRoot<GuestId>
 {
+    private Guest() { }
 
     private Guest(GuestId id, string firstName,
         string lastName,
         Url profileImage,
-        Rating averageRating,
+        AverageRating averageRating,
         UserId userId,
         List<DinnerId> upComingDinnerIds,
         List<DinnerId> pastDinnerIds,
@@ -37,15 +38,15 @@ public sealed class Guest : AggregateRoot<GuestId>
 
     }
 
-    public string FirstName { get; }
+    public string FirstName { get; } = default!;
 
-    public string LastName { get; }
+    public string LastName { get; } = default!;
 
-    public Url ProfileImage { get; }
+    public Url ProfileImage { get; } = default!;
 
-    public Rating AverageRating { get; }
+    public AverageRating AverageRating { get; } = default!;
 
-    public UserId UserId { get; }
+    public UserId UserId { get; } = default!;
 
     private readonly List<DinnerId> _upComingDinnerIds = [];
 
@@ -85,7 +86,7 @@ public sealed class Guest : AggregateRoot<GuestId>
             firstName,
             lastName,
             profileImage,
-            Rating.Create(0),
+            AverageRating.Create(0, 0),
             userId,
             [],
             [],
