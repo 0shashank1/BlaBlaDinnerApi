@@ -2,18 +2,23 @@ using BlaBlaDinner.Domain.Common.Models;
 
 namespace BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
 
-public sealed class GuestRatingId : ValueObject
+public sealed class GuestId : ValueObject
 {
     public Guid Value { get; }
 
-    private GuestRatingId(Guid value)
+    private GuestId(Guid value)
     {
         Value = value;
     }
 
-    public static GuestRatingId CreateUnique()
+    public static GuestId Create(Guid value)
     {
-        return new GuestRatingId(Guid.NewGuid());
+        return new GuestId(value);
+    }
+
+    public static GuestId CreateUnique()
+    {
+        return new GuestId(Guid.NewGuid());
     }
 
 

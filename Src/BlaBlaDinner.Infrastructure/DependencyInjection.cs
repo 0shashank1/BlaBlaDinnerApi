@@ -23,7 +23,7 @@ public static class DependencyInjection
     {
         services
             .AddAuth(configuration)
-            .AddPersistance();
+            .AddPersistance(configuration);
 
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
 
@@ -31,11 +31,12 @@ public static class DependencyInjection
     }
 
 
-    private static IServiceCollection AddPersistance(this IServiceCollection services)
+    private static IServiceCollection AddPersistance(this IServiceCollection services,
+        IConfiguration configuration)
     {
 
         services.AddDbContext<BlaBlaDinnerDbContext>(
-            options => options.UseNpgsql("connection string")
+            options => options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
         );
 
         services.AddScoped<IUserRepository, UserRepository>();

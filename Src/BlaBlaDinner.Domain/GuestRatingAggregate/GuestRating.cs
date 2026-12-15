@@ -2,44 +2,53 @@ using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
 using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
+using BlaBlaDinner.Domain.GuestRatingAggregate.ValueObjects;
 using BlaBlaDinner.Domain.HostAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.GuestAggregate.Entities;
+namespace BlaBlaDinner.Domain.GuestRatingAggregate;
 
 
-public sealed class GuestRatings : Entity<GuestRatingId>
+public sealed class GuestRating : AggregateRoot<GuestRatingId>
 {
-    private GuestRatings(GuestRatingId id,
+
+    private GuestRating() {}
+    private GuestRating(GuestRatingId id,
         HostId hostId,
+        GuestId guestId,
         DinnerId dinnerId,
         Rating rating,
         DateTime createdDateTime,
         DateTime updatedDateTime
-    ): base(id)
+    ) : base(id)
     {
         HostId = hostId;
+        GuestId = guestId;
         DinnerId = dinnerId;
         Rating  = rating;
         CreatedDateTime = createdDateTime;
         UpdatedDateTime = updatedDateTime;
     }
-    public HostId HostId { get; }
+    public HostId HostId { get; private set; } = default!;
 
-    public DinnerId DinnerId { get; }
+    public GuestId GuestId { get; private set; } = default!;
 
-    public Rating Rating { get; }
+    public DinnerId DinnerId { get; private set; } = default!;
 
-    public DateTime CreatedDateTime { get; }
+    public Rating Rating { get; private set; } = default!;
 
-    public DateTime UpdatedDateTime { get; }
+    public DateTime CreatedDateTime { get; private set; }
+
+    public DateTime UpdatedDateTime { get; private set; }
 
 
-    public static GuestRatings Create(HostId hostId,
+    public static GuestRating Create(HostId hostId,
+        GuestId guestId,
         DinnerId dinnerId,
         Rating rating)
     {
-        return new GuestRatings(GuestRatingId.CreateUnique(),
+        return new GuestRating(GuestRatingId.CreateUnique(),
             hostId,
+            guestId,
             dinnerId,
             rating,
             DateTime.UtcNow,

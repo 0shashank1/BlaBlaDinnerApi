@@ -9,6 +9,10 @@ public class BlaBlaDinnerDbContext(DbContextOptions<BlaBlaDinnerDbContext> optio
 
     public DbSet<Menu> Menus { get; set; }
 
-
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(BlaBlaDinnerDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
 
 }

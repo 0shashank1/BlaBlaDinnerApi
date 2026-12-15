@@ -3,6 +3,7 @@ using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
 using BlaBlaDinner.Domain.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.GuestAggregate.ValueObjects;
+using BlaBlaDinner.Domain.GuestRatingAggregate.ValueObjects;
 using BlaBlaDinner.Domain.MenuReviewAggregate.ValueObjects;
 using BlaBlaDinner.Domain.UserAggregate;
 
@@ -17,42 +18,39 @@ public sealed class Guest : AggregateRoot<GuestId>
         Url profileImage,
         AverageRating averageRating,
         UserId userId,
-        List<DinnerId> upComingDinnerIds,
-        List<DinnerId> pastDinnerIds,
-        List<DinnerId> pendingDinnerIds,
+        List<DinnerId> dinnerIds,
         List<BillId> billIds,
         List<MenuReviewId> menuReviewIds,
-        List<GuestRatingId> guestRatingIds) : base(id)
+        List<GuestRatingId> guestRatingIds,
+        DateTime createdDateTime,
+        DateTime updatedDateTime
+    ) : base(id)
     {
         FirstName = firstName;
         LastName = lastName;
         ProfileImage = profileImage;
         AverageRating = averageRating;
         UserId = userId;
-        _upComingDinnerIds = upComingDinnerIds;
-        _pastDinnerIds = pastDinnerIds;
-        _pendingDinnerIds = pendingDinnerIds;
+        _dinnerIds = dinnerIds;
         _billIds = billIds;
         _menuReviewIds = menuReviewIds;
         _guestRatingIds = guestRatingIds;
+        CreatedDateTime = createdDateTime;
+        UpdatedDateTime = updatedDateTime;
 
     }
 
-    public string FirstName { get; } = default!;
+    public string FirstName { get; private set; } = default!;
 
-    public string LastName { get; } = default!;
+    public string LastName { get; private set; } = default!;
 
-    public Url ProfileImage { get; } = default!;
+    public Url ProfileImage { get; private set; } = default!;
 
-    public AverageRating AverageRating { get; } = default!;
+    public AverageRating AverageRating { get; private set; } = default!;
 
-    public UserId UserId { get; } = default!;
+    public UserId UserId { get; private set; } = default!;
 
-    private readonly List<DinnerId> _upComingDinnerIds = [];
-
-    private readonly List<DinnerId> _pastDinnerIds = [];
-
-    private readonly List<DinnerId> _pendingDinnerIds = [];
+    private readonly List<DinnerId> _dinnerIds = [];
 
     private readonly List<BillId> _billIds = [];
 
@@ -61,16 +59,11 @@ public sealed class Guest : AggregateRoot<GuestId>
     private readonly List<GuestRatingId> _guestRatingIds = [];
 
 
-    public DateTime CreatedDateTime { get; }
+    public DateTime CreatedDateTime { get; private set; }
 
-    public DateTime UpdatedDateTime { get; }
+    public DateTime UpdatedDateTime { get; private set; }
 
-
-    public IReadOnlyList<DinnerId> UpComingDinnerIds => _upComingDinnerIds.AsReadOnly();
-
-    public IReadOnlyList<DinnerId> PastDinnerIds => _pastDinnerIds.AsReadOnly();
-
-    public IReadOnlyList<DinnerId> PendingDinnerIds => _pendingDinnerIds.AsReadOnly();
+    public IReadOnlyList<DinnerId> DinnerIds => _dinnerIds.AsReadOnly();
 
     public IReadOnlyList<BillId> BillIds => _billIds.AsReadOnly();
 
@@ -92,7 +85,8 @@ public sealed class Guest : AggregateRoot<GuestId>
             [],
             [],
             [],
-            [],
-            []);
+            DateTime.UtcNow,
+            DateTime.UtcNow
+        );
     }
 }
