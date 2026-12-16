@@ -1,7 +1,7 @@
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
 
-namespace BlaBlaDinner.Domain.Profiles;
+namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 /// <summary>Persistence port for the HostProfile aggregate.</summary>
 public interface IHostProfileRepository

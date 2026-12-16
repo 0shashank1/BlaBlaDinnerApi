@@ -17,6 +17,16 @@ public sealed class HostId : ValueObject
         Value = value;
     }
 
+    public static ErrorOr<HostId> Create(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !Guid.TryParse(value, out var hostId))
+        {
+            return Errors.Menu.Invalid("Host id", "Host id must be a valid UUID.");
+        }
+
+        return Create(hostId);
+    }
+
     public static ErrorOr<HostId> Create(Guid hostId)
     {
         if (hostId == Guid.Empty)

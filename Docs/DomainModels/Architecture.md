@@ -51,12 +51,15 @@ flowchart TB
 
 | Layer | Contains | May depend on | Must NOT contain |
 |---|---|---|---|
-| **Domain** | Aggregates, entities, value objects, domain events, domain services, repository **interfaces**, specifications | Shared kernel only | I/O, ORM annotations, framework code, DTOs |
-| **Application** | Use-case handlers (commands/queries), application services, DTOs, **ports** (interfaces), transaction + authorization + idempotency behaviours | Domain | SQL, HTTP, JSON serialization specifics |
-| **Interface adapters** | REST controllers, GraphQL resolvers, presenters, request validators, repository/query implementations, event (de)serializers, mappers | Application, Domain | Business rules |
-| **Frameworks & drivers** | Web framework, ORM/DB driver, message broker, scheduler, DI container, config | Everything (composition root only) | — |
+| **Domain** | Aggregates, entities, value objects, domain events, domain services/policies, specifications | Shared kernel only | I/O, ORM annotations, framework code, DTOs, use-case handlers, API/contracts types |
+| **Application** | Use-case handlers (commands/queries), application services, DTOs where needed, **ports** (repository/query/service interfaces), transaction + authorization + idempotency behaviours | Domain | SQL, HTTP framework concerns, EF Core, concrete infrastructure implementations |
+| **Interface adapters / API** | REST controllers, request/response mapping, presenters, request validation at boundary, auth wiring, error mapping | Application, Contracts, Domain (for mapping/domain errors) | Business rules, persistence implementations |
+| **Contracts** | API request/response DTOs and boundary models | None (or minimal serialization-only dependencies) | Business rules, handlers, persistence, framework behavior |
+| **Infrastructure / frameworks & drivers** | Web framework setup, ORM/DB driver, repository/query implementations, auth/token/password implementations, message broker, scheduler, DI composition | Application, Domain | Business rules, controllers/use-case logic, Contracts-owned API models as source of truth |
 
-### 1.3 Module layout (modular monolith, one module per bounded context)
+**Rule of thumb:** API/Application/Contracts logic stays in their own projects. Domain and Infrastructure must not absorb API/Application/Contracts responsibilities. Infrastructure implements Application ports and technical details only.
+
+### 1.3 Module layout (target modular monolith)
 
 ```
 blabladinner/
@@ -65,9 +68,9 @@ blabladinner/
 │   ├── platform/                       # outbox, inbox, event-bus, scheduler, logging, tracing, problem+json
 │   ├── modules/
 │   │   ├── identity/
-│   │   │   ├── domain/                 # UserAccount, Session, EmailAddress, events, UserAccountRepository (interface)
+│   │   │   ├── domain/                 # UserAccount, Session, EmailAddress, events, domain policies
 │   │   │   ├── application/            # commands/ queries/ handlers/ ports/ dto/
-│   │   │   ├── infrastructure/         # persistence/, security/ (Argon2id, JWT), messaging/
+│   │   │   ├── infrastructure/         # persistence/, security/ (Argon2id, JWT), messaging/ (implements application ports)
 │   │   │   └── presentation/           # http/ controllers, schemas, mappers
 │   │   ├── profiles/                   # HostProfile, GuestProfile
 │   │   ├── menu/                       # Menu, MenuSection, MenuItem, MenuSnapshotFactory
@@ -87,6 +90,20 @@ blabladinner/
 
 Each module's `domain/` has **zero imports** from `application/`, `infrastructure/`, `presentation/`, or from other modules (except `shared-kernel`). Cross-module communication goes through published events or an application-layer facade (e.g. `MenuQueryFacade.getSnapshot(menuId, hostId)`).
 
+### 1.3.1 Current .NET solution mapping
+
+The current repository uses a .NET project layout that maps to the same boundaries:
+
+| Current project | Responsibility |
+|---|---|
+| `Src/BlaBlaDinner.Api` | Presentation/API layer (controllers, HTTP mapping, error handling, auth endpoint exposure) |
+| `Src/BlaBlaDinner.Application` | Use cases and application ports (MediatR handlers, validators, interfaces such as repositories/services) |
+| `Src/BlaBlaDinner.Domain` | Domain model and domain rules only |
+| `Src/BlaBlaDinner.Infrastructure` | Technical implementations of Application ports (EF Core, JWT, password hashing, time, persistence) |
+| `Src/BlaBlaDinner.Contracts` | API request/response contracts |
+
+This means repository/query/service ports are defined in `Application` (or module application layer in the target layout), implemented in `Infrastructure`, and consumed by handlers/controllers through those abstractions. Domain does not define infrastructure-facing ports.
+
 ### 1.4 Ports and adapters
 
 | Port (application layer) | Adapter (infrastructure) |
@@ -102,20 +119,24 @@ Each module's `domain/` has **zero imports** from `application/`, `infrastructur
 | `PlatformConfigProvider` | Config table / env (fee rate, tax rate, quote TTL, review window) |
 | `Geocoder` (optional) | Not required; client sends coordinates. Replaceable adapter if address lookup is added later |
 
-### 1.5 Repository interfaces (domain layer)
+### 1.5 Repository/query ports (application layer)
 
-| Repository | Methods |
+Repository and query interfaces are **application ports** (use-case-facing). They are implemented in Infrastructure and may use Domain types in signatures where appropriate, but the contracts are owned by Application.
+
+| Port | Typical methods |
 |---|---|
-| `UserAccountRepository` | `nextId()`, `findById`, `findByEmail`, `save(account, expectedVersion)`, `existsByEmail` |
-| `HostProfileRepository` / `GuestProfileRepository` | `findById`, `save` |
-| `MenuRepository` | `nextId()`, `findById`, `findByHost(hostId, status?)`, `save(menu, expectedVersion)` |
-| `DinnerRepository` | `nextId()`, `findById`, `save(dinner, expectedVersion)`, `findPublishedEndingBefore(instant)` (timers) |
-| `BookingRepository` | `nextId()`, `findById`, `findActiveByGuestAndDinner`, `findActiveByDinner(dinnerId)`, `findPendingExpiringBefore(instant)`, `save` |
-| `ReviewOpportunityRepository` | `findByBookingId`, `findOpenClosingBefore(instant)`, `save` |
-| `ReviewRepository` | `findById`, `existsByBookingAndSubject`, `save` |
-| `RatingSummaryRepository` | `findBySubject`, `save` |
+| `UserAccountRepository` | `NextId()`, `FindById(...)`, `FindByEmail(...)`, `Save(account, expectedVersion)`, `ExistsByEmail(...)` |
+| `HostProfileRepository` / `GuestProfileRepository` | `FindById(...)`, `Save(...)` |
+| `MenuRepository` | `NextId()`, `FindById(...)`, `FindByHost(hostId, status?)`, `Save(menu, expectedVersion)` |
+| `DinnerRepository` | `NextId()`, `FindById(...)`, `Save(dinner, expectedVersion)`, `FindPublishedEndingBefore(instant)` (timers) |
+| `BookingRepository` | `NextId()`, `FindById(...)`, `FindActiveByGuestAndDinner(...)`, `FindActiveByDinner(...)`, `FindPendingExpiringBefore(...)`, `Save(...)` |
+| `ReviewOpportunityRepository` | `FindByBookingId(...)`, `FindOpenClosingBefore(...)`, `Save(...)` |
+| `ReviewRepository` | `FindById(...)`, `ExistsByBookingAndSubject(...)`, `Save(...)` |
+| `RatingSummaryRepository` | `FindBySubject(...)`, `Save(...)` |
 
-Query-side interfaces such as `DinnerSearchQuery`, `BookingListQuery`, `ReviewListQuery` live in the **application layer** and bypass aggregates.
+Query-side interfaces such as `DinnerSearchQuery`, `BookingListQuery`, `ReviewListQuery` also live in the **application layer** and bypass aggregates.
+
+**Current code note:** some repository interfaces currently exist in `Domain` (e.g. menu/booking/review/profile ports) while others exist in `Application` (e.g. `IUserRepository`, `IMenuRepository`). This is a known inconsistency to clean up; new/updated code should place use-case ports in `Application`, keep Domain free of persistence ports, and keep Infrastructure as implementation-only.
 
 ### 1.6 Use-case anatomy (command handler pipeline)
 
@@ -152,9 +173,9 @@ on BookingRequested(e):                                   # event consumer in th
 ### 1.7 Dependency inversion examples
 
 ```text
-domain/       DinnerRepository (interface)      ◀── implemented by ── infrastructure/persistence/SqlDinnerRepository
-application/  Clock, IdGenerator (interfaces)   ◀── implemented by ── infrastructure/system/SystemClock, UuidV7Generator
-application/  DinnerSearchQuery (interface)     ◀── implemented by ── infrastructure/search/PostgisDinnerSearchQuery
+application/  IDinnerRepository (port)          ◀── implemented by ── infrastructure/persistence/SqlDinnerRepository
+application/  Clock, IdGenerator (ports)        ◀── implemented by ── infrastructure/system/SystemClock, UuidV7Generator
+application/  DinnerSearchQuery (port)          ◀── implemented by ── infrastructure/search/PostgisDinnerSearchQuery
 ```
 
 ---

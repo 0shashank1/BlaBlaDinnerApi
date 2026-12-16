@@ -2,7 +2,7 @@ using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate;
 using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Reviews.Shared;
 
-namespace BlaBlaDinner.Domain.Reviews;
+namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 /// <summary>Persistence port for the ReviewOpportunity aggregate.</summary>
 public interface IReviewOpportunityRepository

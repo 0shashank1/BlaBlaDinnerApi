@@ -94,6 +94,16 @@ public sealed class MenuSnapshot : ValueObject
             sections);
     }
 
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static MenuSnapshot Rehydrate(
+        string title,
+        string cuisine,
+        Guid sourceMenuId,
+        int sourceVersion,
+        DateTime capturedAtUtc,
+        IEnumerable<MenuSectionSnapshot> sections) =>
+        new(title, cuisine, sourceMenuId, sourceVersion, capturedAtUtc, sections);
+
     public override IEnumerable<object> GetEqualityComponents()
     {
         yield return Title;

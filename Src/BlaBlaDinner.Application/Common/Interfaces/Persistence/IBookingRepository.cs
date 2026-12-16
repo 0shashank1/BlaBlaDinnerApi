@@ -1,11 +1,11 @@
 using BlaBlaDinner.Domain.Booking.BookingAggregate.ValueObjects;
 using BookingRoot = BlaBlaDinner.Domain.Booking.BookingAggregate.Booking;
 
-namespace BlaBlaDinner.Domain.Booking;
+namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 /// <summary>
-/// Persistence port for the Booking aggregate. Declared in the domain layer; implementations live
-/// in infrastructure. Save uses the optimistic-concurrency token (I-BKG-6).
+/// Persistence port for the Booking aggregate. Implementations live in infrastructure.
+/// Save uses the optimistic-concurrency token (I-BKG-6).
 /// </summary>
 public interface IBookingRepository
 {

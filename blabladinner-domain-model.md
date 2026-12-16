@@ -1945,10 +1945,13 @@ flowchart TB
 
 | Layer | Contains | May depend on | Must NOT contain |
 |---|---|---|---|
-| **Domain** | Aggregates, entities, value objects, domain events, domain services, repository **interfaces**, specifications | Shared kernel only | I/O, ORM annotations, framework code, DTOs |
-| **Application** | Use-case handlers (commands/queries), application services, DTOs, **ports** (interfaces), transaction + authorization + idempotency behaviours | Domain | SQL, HTTP, JSON serialization specifics |
-| **Interface adapters** | REST controllers, GraphQL resolvers, presenters, request validators, repository/query implementations, event (de)serializers, mappers | Application, Domain | Business rules |
-| **Frameworks & drivers** | Web framework, ORM/DB driver, message broker, scheduler, DI container, config | Everything (composition root only) | — |
+| **Domain** | Aggregates, entities, value objects, domain events, domain services/policies, specifications | Shared kernel only | I/O, ORM annotations, framework code, DTOs, use-case handlers, API/contracts types |
+| **Application** | Use-case handlers (commands/queries), application services, DTOs where needed, **ports** (repository/query/service interfaces), transaction + authorization + idempotency behaviours | Domain | SQL, HTTP framework concerns, EF Core, concrete infrastructure implementations |
+| **Interface adapters / API** | REST controllers, request/response mapping, presenters, request validation at boundary, auth wiring, error mapping | Application, Contracts, Domain (for mapping/domain errors) | Business rules, persistence implementations |
+| **Contracts** | API request/response DTOs and boundary models | None (or minimal serialization-only dependencies) | Business rules, handlers, persistence, framework behavior |
+| **Infrastructure / frameworks & drivers** | Web framework setup, ORM/DB, repository/query implementations, auth/token/password implementations, message broker, scheduler, DI composition | Application, Domain | Business rules, controllers/use-case logic, Contracts-owned API models as source of truth |
+
+**Rule of thumb:** API/Application/Contracts logic stays in their own projects. Domain and Infrastructure must not absorb API/Application/Contracts responsibilities. Infrastructure implements Application ports and technical details only.
 
 ### 9.3 Repository layout (modular monolith, one module per bounded context)
 
@@ -1959,9 +1962,9 @@ blabladinner/
 │   ├── platform/                       # outbox, inbox, event-bus, scheduler, logging, tracing, problem+json
 │   ├── modules/
 │   │   ├── identity/
-│   │   │   ├── domain/                 # UserAccount, Session, EmailAddress, events, UserAccountRepository (interface)
+│   │   │   ├── domain/                 # UserAccount, Session, EmailAddress, events, domain policies
 │   │   │   ├── application/            # commands/ queries/ handlers/ ports/ dto/
-│   │   │   ├── infrastructure/         # persistence/, security/ (Argon2id, JWT), messaging/
+│   │   │   ├── infrastructure/         # persistence/, security/ (Argon2id, JWT), messaging/ (implements application ports)
 │   │   │   └── presentation/           # http/ controllers, schemas, mappers
 │   │   ├── profiles/                   # HostProfile, GuestProfile
 │   │   ├── menu/                       # Menu, MenuSection, MenuItem, MenuSnapshotFactory
@@ -1978,6 +1981,8 @@ blabladinner/
     ├── architecture/                   # dependency-rule tests
     └── e2e/
 ```
+
+**Current .NET solution mapping:** `BlaBlaDinner.Api` = presentation/API, `BlaBlaDinner.Application` = use cases + ports, `BlaBlaDinner.Domain` = domain model/rules only, `BlaBlaDinner.Infrastructure` = technical implementations of application ports, `BlaBlaDinner.Contracts` = API DTOs.
 
 Each module's `domain/` has **zero imports** from `application/`, `infrastructure/`, `presentation/`, or from other modules (except `shared-kernel`). Cross-module communication goes through **published events** or an **application-layer facade** (e.g. `MenuQueryFacade.getSnapshot(menuId, hostId)`).
 
@@ -2031,10 +2036,12 @@ on BookingRequested(e):                                   # event consumer in th
 ### 9.6 Dependency inversion examples
 
 ```text
-domain/       DinnerRepository (interface)      ◀── implemented by ── infrastructure/persistence/SqlDinnerRepository
-application/  Clock, IdGenerator (interfaces)   ◀── implemented by ── infrastructure/system/SystemClock, UuidV7Generator
-application/  DinnerSearchQuery (interface)     ◀── implemented by ── infrastructure/search/PostgisDinnerSearchQuery
+application/  IDinnerRepository (port)          ◀── implemented by ── infrastructure/persistence/SqlDinnerRepository
+application/  Clock, IdGenerator (ports)        ◀── implemented by ── infrastructure/system/SystemClock, UuidV7Generator
+application/  DinnerSearchQuery (port)          ◀── implemented by ── infrastructure/search/PostgisDinnerSearchQuery
 ```
+
+Repository/query/service ports are owned by Application. Infrastructure implements them; Domain remains free of API/Application/Contracts/infrastructure concerns.
 
 ---
 

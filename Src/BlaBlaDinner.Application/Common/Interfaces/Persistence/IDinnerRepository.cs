@@ -1,11 +1,11 @@
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 using DinnerRoot = BlaBlaDinner.Domain.Dinner.DinnerAggregate.Dinner;
 
-namespace BlaBlaDinner.Domain.Dinner;
+namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 /// <summary>
-/// Persistence port for the Dinner aggregate. Declared in the domain layer; implemented by
-/// infrastructure. Save uses optimistic concurrency through <paramref name="expectedVersion"/>.
+/// Persistence port for the Dinner aggregate. Implemented by infrastructure.
+/// Save uses optimistic concurrency through <paramref name="expectedVersion"/>.
 /// </summary>
 public interface IDinnerRepository
 {

@@ -1,16 +1,12 @@
 using System.Text.Json;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate;
-using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Entities;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Enums;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using BookingPolicyVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.BookingPolicy;
-using CancellationPolicyVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.CancellationPolicy;
-using PricingVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.Pricing;
-using VenueVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.Venue;
+using ErrorOr;
 
 namespace BlaBlaDinner.Infrastructure.Persistence.Configurations;
 
@@ -81,9 +77,12 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .HasColumnType("jsonb")
             .IsRequired(false)
             .HasConversion(new ValueConverter<MenuSnapshot?, string?>(
-                snapshot => JsonSerializer.Serialize(ToSnapshotDto(snapshot!), SnapshotJsonOptions),
-                json => json == null ? null : FromSnapshotDto(
-                    JsonSerializer.Deserialize<SnapshotDto>(json, SnapshotJsonOptions)!),
+                snapshot => snapshot == null
+                    ? null
+                    : JsonSerializer.Serialize(ToSnapshotDto(snapshot), SnapshotJsonOptions),
+                json => json == null
+                    ? null
+                    : FromSnapshotDto(JsonSerializer.Deserialize<SnapshotDto>(json, SnapshotJsonOptions)!),
                 convertsNulls: true));
 #pragma warning restore EF1001
 
@@ -353,7 +352,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
                 item.Allergens.ToArray(),
                 item.SpiceLevel)).ToArray())).ToArray());
 
-    private static MenuSnapshot FromSnapshotDto(SnapshotDto dto) => new(
+    private static MenuSnapshot FromSnapshotDto(SnapshotDto dto) => MenuSnapshot.Rehydrate(
         dto.Title,
         dto.Cuisine,
         dto.SourceMenuId,

@@ -4,11 +4,17 @@ A .NET 10 Web API built with Clean Architecture / DDD-inspired structure.
 
 ## Projects
 
-- `Src/BlaBlaDinner.Api` - ASP.NET Core API (controllers, HTTP mapping, error handling)
-- `Src/BlaBlaDinner.Application` - Use cases (MediatR commands/queries, validation, interfaces)
-- `Src/BlaBlaDinner.Domain` - Domain model (aggregates, entities, value objects, domain errors)
-- `Src/BlaBlaDinner.Infrastructure` - EF Core persistence, JWT auth, external service implementations
-- `Src/BlaBlaDinner.Contracts` - API request/response contracts
+- `Src/BlaBlaDinner.Api` - ASP.NET Core API (controllers, HTTP mapping, error handling, API composition)
+- `Src/BlaBlaDinner.Application` - Use cases (MediatR commands/queries, validation, application ports/interfaces, orchestration)
+- `Src/BlaBlaDinner.Domain` - Domain model only (aggregates, entities, value objects, domain events, domain services/policies, domain errors)
+- `Src/BlaBlaDinner.Infrastructure` - EF Core persistence, JWT auth, and implementations of application ports/external services
+- `Src/BlaBlaDinner.Contracts` - API request/response contracts (DTOs shared at the API boundary)
+
+## Responsibility boundaries
+
+- API, Application, and Contracts own their respective logic: HTTP/presentation concerns in `Api`, use-case orchestration/validation/ports in `Application`, and transport DTOs in `Contracts`.
+- Domain contains business rules and model behavior only. It must not contain API, Application, or Infrastructure concerns (no controllers, handlers, DTOs, EF/Core persistence, JWT, or framework-specific code).
+- Infrastructure contains technical implementations only (database, auth, external services) and implements Application ports. It must not contain API, Application, or Domain business logic.
 
 ## Prerequisites
 

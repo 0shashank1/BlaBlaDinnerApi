@@ -1,7 +1,7 @@
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate;
 using BlaBlaDinner.Domain.Reviews.Shared;
 
-namespace BlaBlaDinner.Domain.Reviews;
+namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 /// <summary>Persistence port for the Review aggregate.</summary>
 public interface IReviewRepository
