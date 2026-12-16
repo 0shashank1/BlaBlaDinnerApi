@@ -12,6 +12,8 @@ public sealed class Pricing : ValueObject
     public Money PricePerSlot { get; }
     public int PricingVersion { get; }
 
+    private Pricing() => PricePerSlot = default!;
+
     private Pricing(Money pricePerSlot, int pricingVersion)
     {
         PricePerSlot = pricePerSlot;

@@ -13,6 +13,12 @@ public sealed class PublicArea : ValueObject
     public GeoPoint ApproximatePoint { get; }
     public int RadiusMeters { get; }
 
+    private PublicArea()
+    {
+        Locality = default!;
+        ApproximatePoint = default!;
+    }
+
     private PublicArea(string locality, GeoPoint approximatePoint, int radiusMeters)
     {
         Locality = locality;
@@ -53,6 +59,13 @@ public sealed class Venue : ValueObject
     public GeoPoint Location { get; }
     public PublicArea PublicArea { get; }
     public string? AccessNotes { get; }
+
+    private Venue()
+    {
+        Address = default!;
+        Location = default!;
+        PublicArea = default!;
+    }
 
     private Venue(Address address, GeoPoint location, PublicArea publicArea, string? accessNotes)
     {

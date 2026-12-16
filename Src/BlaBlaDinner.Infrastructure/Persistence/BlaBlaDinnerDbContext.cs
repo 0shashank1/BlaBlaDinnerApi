@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Dinner.DinnerAggregate;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
+using BlaBlaDinner.Domain.Menu.MenuAggregate;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
 using BlaBlaDinner.Infrastructure.Persistence.Configurations;
@@ -13,6 +15,8 @@ public class BlaBlaDinnerDbContext(DbContextOptions<BlaBlaDinnerDbContext> optio
     public DbSet<HostProfile> HostProfiles { get; set; } = null!;
     public DbSet<GuestProfile> GuestProfiles { get; set; } = null!;
     public DbSet<GuestProfileReliabilityInboxEntry> GuestProfileReliabilityInbox { get; set; } = null!;
+    public DbSet<Menu> Menus { get; set; } = null!;
+    public DbSet<Dinner> Dinners { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
