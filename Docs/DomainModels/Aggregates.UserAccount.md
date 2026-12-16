@@ -169,7 +169,51 @@ class Session                           // local entity, not an aggregate root
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+The aggregate maps to one root table plus an owned session table. `Version` is the optimistic-lock token used by `save(account, expectedVersion)`; domain events are appended to the shared outbox by the application layer and are **not** columns of these tables.
+
+### `UserAccounts`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; UUID v7 from `UserId.CreateUnique()`, never database-generated |
+| `Email` | `varchar(200)` | Required; `EmailAddress.Value`, normalized to lower case |
+| `PasswordHash` | `varchar(500)` | Required; Argon2id hash string |
+| `Status` | `varchar(20)` | `AccountStatus.Name` — `ACTIVE` / `SUSPENDED` |
+| `Roles` | `text[]` | Array of `Role.Name` — `GUEST`, `HOST`, `ADMIN` (I-IAM-2) |
+| `FailedLoginAttempts` | `integer` | `LoginSecurity`; required |
+| `LockedUntil` | `timestamptz` | Nullable; I-IAM-4 lockout deadline |
+| `PasswordChangedAt` | `timestamptz` | Nullable; token/session invalidation basis |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`.
+- `UX_UserAccounts_Email` — UNIQUE on `Email`. Because `EmailAddress.Create` lowercases the value, this index enforces case-insensitive uniqueness (I-IAM-1).
+
+### `UserAccountSessions`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `SessionId`, never database-generated |
+| `UserAccountId` | `uuid` | Required shadow FK → `UserAccounts.Id`, `ON DELETE CASCADE` |
+| `RefreshTokenHash` | `varchar(200)` | Required; hash of the opaque rotating refresh token |
+| `Device` | `varchar(200)` | Required; free-text device description |
+| `IssuedAtUtc` | `timestamptz` | Required |
+| `ExpiresAtUtc` | `timestamptz` | Required; `IssuedAtUtc + 7 days` |
+| `RevokedAtUtc` | `timestamptz` | Nullable; set by logout, rotation or suspension |
+
+**Indexes / constraints**
+- PK on `Id`; index on `UserAccountId`.
+- The 10-active-session cap (I-IAM-5) is a domain invariant enforced by `StartSession`, not a database constraint.
+
+> Derived fields (not stored): `LoginSecurity.IsLocked`, `Session.IsActive`.
+
+---
+
+## 9. Design notes
 
 - **Sessions are entities, not aggregates**: they are always loaded and saved with the account, and the session cap (I-IAM-5) spans the whole collection.
 - **Identity vs Profile**: e-mail, password and roles never leave IAM; display name, bio and ratings live in the Profiles context. Cross-context references are by `userId` only.

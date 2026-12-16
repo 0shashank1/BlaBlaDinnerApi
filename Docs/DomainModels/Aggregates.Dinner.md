@@ -331,7 +331,84 @@ See [Event Storming §4](./EventStorming.md#4-booking-saga--sequence) for the fu
 
 ---
 
-## 10. Design notes
+## 10. Database tables
+
+The root row flattens its value objects into scalar columns using the dotted field name below (e.g. `Schedule.StartAtUtc` → column `ScheduleStartAtUtc`). The immutable `MenuSnapshot` is a local published-language replica, stored as `jsonb` so it can never be edited after publish (I-DIN-10). `Version` is the optimistic-lock token; seat allocations are owned children and their count is bounded by `Capacity.TotalSlots` (≤ 30). The exact address and `GeoPoint` are stored here as **private** write-model data — `DinnerPublished` exposes only the public area.
+
+### `Dinners`
+
+| Field (flattened) | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `DinnerId.Value`, never database-generated |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `HostId` | `uuid` | Required; identity-only reference |
+| `Status` | `varchar(20)` | `DinnerStatus.Name` — `DRAFT` / `PUBLISHED` / `BOOKING_CLOSED` / `CANCELLED` / `COMPLETED` |
+| `Title` | `varchar(200)` | Required; `DinnerTitle.Value` |
+| `Description` | `varchar(2000)` | Required; `DinnerDescription.Value` |
+| `MenuRef.MenuId` | `uuid` | Required; identity-only reference to `Menu` |
+| `MenuRef.MenuVersion` | `integer` | Required; used to detect a changed menu |
+| `MenuSnapshot` | `jsonb` | Nullable until publish; immutable local replica of title, cuisine, sections and items |
+| `Schedule.StartAtUtc` | `timestamptz` | Nullable while drafting |
+| `Schedule.EndAtUtc` | `timestamptz` | Nullable; must be after `StartAtUtc` (I-DIN-8) |
+| `Schedule.TimeZone` | `varchar(64)` | IANA time zone, e.g. `Asia/Kolkata` |
+| `Schedule.BookingClosesAtUtc` | `timestamptz` | Nullable; must be before `StartAtUtc` (I-DIN-3) |
+| `Venue.Address.Line1` | `varchar(300)` | Private; exact venue address |
+| `Venue.Address.Line2` | `varchar(300)` | Nullable |
+| `Venue.Address.Locality` | `varchar(200)` | Nullable; also used to derive the public area |
+| `Venue.Address.City` | `varchar(200)` | Required |
+| `Venue.Address.Region` | `varchar(200)` | Nullable |
+| `Venue.Address.PostalCode` | `varchar(20)` | Nullable |
+| `Venue.Address.CountryCode` | `varchar(2)` | Required; ISO-3166 alpha-2 |
+| `Venue.Location.Latitude` | `double precision` | Private exact point |
+| `Venue.Location.Longitude` | `double precision` | Private exact point |
+| `Venue.PublicArea.Locality` | `varchar(200)` | Public projection |
+| `Venue.PublicArea.ApproximateLatitude` | `double precision` | Fuzzed point from `PublicAreaCalculator` — safe to publish |
+| `Venue.PublicArea.ApproximateLongitude` | `double precision` | Fuzzed point |
+| `Venue.PublicArea.RadiusMeters` | `integer` | Public radius, e.g. `500` |
+| `Venue.AccessNotes` | `text` | Nullable; private instructions shared after booking |
+| `Capacity.TotalSlots` | `integer` | Required; ≤ 30 (I-DIN-4) |
+| `Capacity.MinSlotsPerBooking` | `integer` | Required |
+| `Capacity.MaxSlotsPerBooking` | `integer` | Required |
+| `Pricing.Amount` | `bigint` | Minor units, e.g. `120000` |
+| `Pricing.Currency` | `varchar(3)` | Required; ISO-4217 |
+| `Pricing.PricingVersion` | `integer` | Required; bumped on price change (I-DIN-9) |
+| `BookingPolicy.Mode` | `varchar(30)` | `INSTANT` / `REQUIRES_APPROVAL` |
+| `BookingPolicy.ApprovalTimeoutHours` | `integer` | Required; default 24 |
+| `CancellationPolicy.Type` | `varchar(20)` | `FLEXIBLE` / `MODERATE` / `STRICT` |
+| `CancellationPolicy.FreeCancellationHoursBeforeStart` | `integer` | Required; default 48 |
+| `HouseRules` | `text[]` | Host rules |
+| `DietaryTags` | `text[]` | `DietaryTag.Name` values |
+| `CuisineTags` | `text[]` | `CuisineTag.Value` values |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `PublishedAtUtc` | `timestamptz` | Nullable until publish |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; index on (`Status`, `Schedule.StartAtUtc`) for host views and the completion timer; index on `Schedule.BookingClosesAtUtc`.
+- Derived (not stored): `ReservedSlots`, `AvailableSlots`, `IsSoldOut`, `SeatAllocation.IsReserved`. Availability is always recomputed from the allocation rows so it cannot drift (I-DIN-1).
+- The no-oversell check, capacity floor (I-DIN-6) and schedule/venue freeze (I-DIN-7) are aggregate invariants guarded by `Version`, not database constraints.
+
+### `DinnerSeatAllocations`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `AllocationId.Value` |
+| `DinnerId` | `uuid` | Required FK → `Dinners.Id`, `ON DELETE CASCADE` |
+| `BookingId` | `uuid` | Required; identity-only `BookingId` |
+| `GuestId` | `uuid` | Required; identity-only `GuestId` |
+| `Slots` | `integer` | Required; 1–`MaxSlotsPerBooking` |
+| `Status` | `varchar(20)` | `AllocationStatus.Name` — `RESERVED` / `RELEASED` |
+| `ReservedAtUtc` | `timestamptz` | Required |
+| `ReleasedAtUtc` | `timestamptz` | Nullable; idempotent `ReleaseSeats` sets it once |
+
+**Indexes / constraints**
+- PK on `Id`; index on `DinnerId`.
+- Partial UNIQUE on (`DinnerId`, `BookingId`) **where** `Status = 'RESERVED'` — at most one active allocation per booking (I-DIN-2, duplicate saga delivery).
+- Partial UNIQUE on (`DinnerId`, `GuestId`) **where** `Status = 'RESERVED'` — one active reservation per guest (I-DIN-2).
+
+---
+
+## 11. Design notes
 
 - **Why allocations live inside `Dinner`:** invariant I-DIN-1 must hold under concurrency. With ≤ 30 slots there are at most 30 allocations, so the aggregate stays small and a single optimistic-lock check guarantees no overselling.
 - **Privacy boundary:** `venue.address` and `venue.location` are stored here but never published; the `DinnerPublished` event carries only `publicArea`. Exact address is returned by `GetBooking` / host queries only for a `CONFIRMED` booking or the host (see [Architecture §6](./Architecture.md#6-security-and-privacy)).

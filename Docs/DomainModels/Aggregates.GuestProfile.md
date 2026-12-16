@@ -143,7 +143,53 @@ Read side: `HostPublicProfileView` / host-facing reliability view; ratings are r
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+The root row holds identity, preferences and the rating replica. Reliability counters are updated idempotently from Booking events, so a separate inbox records which `bookingId` has already been applied. `guestId` **is** `userId`, enforced by a UNIQUE constraint.
+
+### `GuestProfiles`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `GuestId.Value` = `userId` |
+| `UserId` | `uuid` | Required, UNIQUE; identity-only link to `UserAccount` (same value as `Id`) |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `DisplayName` | `varchar(50)` | Required; `DisplayName.Value` |
+| `Bio` | `varchar(1000)` | Required; `Bio.Value` |
+| `PhotoUrl` | `varchar(2048)` | Nullable |
+| `HomeBaseCity` | `varchar(200)` | Required; `HomeBase.City` |
+| `HomeBaseRegion` | `varchar(200)` | Nullable |
+| `HomeBaseCountryCode` | `varchar(2)` | Required; ISO-3166 alpha-2 |
+| `CompletedBookings` | `integer` | `ReliabilityStats`, ≥ 0 |
+| `LateCancellations` | `integer` | `ReliabilityStats`, ≥ 0 |
+| `NoShows` | `integer` | `ReliabilityStats`, ≥ 0 |
+| `RatingAverage` | `numeric(3,2)` | Local `RatingSnapshot.Average` replica |
+| `RatingCount` | `integer` | Local `RatingSnapshot.Count` replica |
+| `Status` | `varchar(20)` | `ProfileStatus.Name` — `ACTIVE` |
+| `DietaryPreferences` | `text[]` | `DietaryTag.Name` values |
+| `Allergies` | `text[]` | `Allergen.Name` values |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; UNIQUE on `UserId`.
+- Index on `Status` for administration queries.
+
+### `GuestProfileReliabilityInbox`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `GuestId` | `uuid` | PK part 1; FK → `GuestProfiles.Id`, `ON DELETE CASCADE` |
+| `BookingId` | `uuid` | PK part 2; source `BookingCompleted` / `BookingCancelledByGuest` / `NoShowRecorded` |
+| `ProcessedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- Composite PK on (`GuestId`, `BookingId`) — the same booking can never increment `CompletedBookings`, `LateCancellations` or `NoShows` twice, even under at-least-once event delivery.
+- This table backs `ProcessedReliabilityBookingIds`; it is a technical inbox, not part of the domain document.
+
+---
+
+## 9. Design notes
 
 - The aggregate is deliberately small: it holds **counters and preferences**, not bookings or reviews. Those remain owned by Booking and Reviews and are referenced by events.
 - Idempotency (I-PRF-G3) is essential because domain events are delivered **at-least-once**; the inbox/processed-booking table is part of the reliability update mechanism.

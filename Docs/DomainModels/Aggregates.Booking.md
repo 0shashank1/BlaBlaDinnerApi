@@ -275,7 +275,97 @@ Persistence: `booking`, `booking_attendee`, `bill_line`, `dinner_offer`; unique 
 
 ---
 
-## 9. Design notes
+## 9. Database tables
+
+The root row owns the attendees and the immutable `Bill`; the bill in turn owns its lines. `Version` is the optimistic-lock token. The `DinnerOffer` used for quoting is a **read-model replica fed by Dinner events** and has no table here — it lives in the Booking read side, not in this aggregate.
+
+### `Bookings`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `BookingId`, never database-generated |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `DinnerId` | `uuid` | Required; identity-only reference (local `DinnerId`) |
+| `HostId` | `uuid` | Required; identity-only reference |
+| `GuestId` | `uuid` | Required; identity-only reference |
+| `MenuId` | `uuid` | Required; identity-only reference |
+| `Status` | `varchar(40)` | `BookingStatus.Name` (all 9 values) |
+| `Slots` | `integer` | Required; `SlotCount` |
+| `GuestNote` | `text` | Nullable |
+| `DinnerTimingStartAt` | `timestamptz` | Required; snapshotted start time |
+| `DinnerTimingTimeZone` | `varchar(64)` | Required; IANA time zone |
+| `CancellationPolicyType` | `varchar(20)` | `FLEXIBLE` / `MODERATE` / `STRICT` snapshot |
+| `FreeCancellationHoursBeforeStart` | `integer` | Required; snapshotted policy value (I-BKG-8) |
+| `BookingMode` | `varchar(30)` | `INSTANT` / `REQUIRES_APPROVAL` snapshot |
+| `ApprovalDeadline` | `timestamptz` | Nullable |
+| `DecisionAt` | `timestamptz` | Nullable; `Decision` |
+| `DecisionBy` | `varchar(20)` | Nullable; `SYSTEM` / `HOST` / `GUEST` |
+| `DecisionReason` | `text` | Nullable |
+| `CancelledAt` | `timestamptz` | Nullable; `CancellationInfo` |
+| `CancelledBy` | `varchar(20)` | Nullable |
+| `CancellationReason` | `text` | Nullable |
+| `CancellationLate` | `boolean` | Required; evaluated from the snapshotted policy |
+| `CreatedAt` | `timestamptz` | Required |
+| `UpdatedAt` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`.
+- Partial UNIQUE index on (`GuestId`, `DinnerId`) **where** `Status IN ('REQUESTED','PENDING_HOST_APPROVAL','CONFIRMED')` — enforces I-BKG-6 alongside `BookingEligibilityPolicy`.
+- Index on (`DinnerId`, `Status`) for host views and on `GuestId` for guest views.
+
+### `BookingAttendees`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `AttendeeId` |
+| `BookingId` | `uuid` | Required FK → `Bookings.Id`, `ON DELETE CASCADE` |
+| `DisplayName` | `varchar(200)` | Required |
+| `DietaryNote` | `text` | Nullable |
+| `IsPrimary` | `boolean` | Required; exactly one primary attendee (I-BKG-2) |
+
+**Indexes / constraints**
+- PK on `Id`; index on `BookingId`.
+
+### `BookingBills`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `BillId` |
+| `BookingId` | `uuid` | Required FK → `Bookings.Id`, `ON DELETE CASCADE`; one bill per booking |
+| `Currency` | `varchar(3)` | ISO-4217; shared by every line (I-BKG-3) |
+| `PricePerSlotAmount` | `bigint` | Minor units; `PriceBasis.PricePerSlot` |
+| `PricingVersion` | `integer` | Required; used to reject stale quotes |
+| `PlatformFeeRate` | `numeric(6,5)` | e.g. `0.10000` |
+| `TaxRate` | `numeric(6,5)` | e.g. `0.05000` |
+| `Subtotal` | `bigint` | Minor units |
+| `PlatformFee` | `bigint` | Minor units |
+| `Tax` | `bigint` | Minor units |
+| `Total` | `bigint` | Minor units; must equal `Subtotal + PlatformFee + Tax` |
+| `PaymentMode` | `varchar(20)` | Always `PAY_ON_ARRIVAL` |
+| `CalculatedAt` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; UNIQUE on `BookingId` (one immutable bill per booking).
+- The `Money` currency is stored once on the bill; `Amount` columns are integer minor units. `Total` consistency is an invariant of `BillFactory`, not a database CHECK.
+
+### `BookingBillLines`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `BillId` | `uuid` | PK part 1; FK → `BookingBills.Id`, `ON DELETE CASCADE` |
+| `Code` | `varchar(20)` | PK part 2; `BillLineCode` — `SEAT`, `PLATFORM_FEE`, `TAX`, `TOTAL` |
+| `Description` | `varchar(500)` | Required |
+| `Quantity` | `integer` | Required; `NULL` conceptually means "not applicable" and is stored as `1` |
+| `UnitAmount` | `bigint` | Nullable; minor units, for `SEAT` lines |
+| `Rate` | `numeric(6,5)` | Nullable; for fee/tax lines |
+| `Amount` | `bigint` | Required; minor units |
+
+**Indexes / constraints**
+- Composite PK on (`BillId`, `Code`).
+
+---
+
+## 10. Design notes
 
 - **Why there is no Bill aggregate:** the bill has no independent lifecycle or invariants beyond arithmetic; it is a value object created once and stored with the booking. Adding payments later introduces a `Payment` context reacting to booking events — `Bill` itself needs no change.
 - **Snapshots protect history:** `dinnerTiming`, `cancellationPolicy` and `bookingMode` are copied at request time so later changes to the dinner cannot retroactively alter a booking's cancellation rules or price.

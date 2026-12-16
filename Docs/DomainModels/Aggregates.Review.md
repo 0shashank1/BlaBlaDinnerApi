@@ -178,7 +178,75 @@ Read side: `ReviewListView` (from review events) serves `ListReviews` / `GetRati
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+The root row holds the overall score and text; criteria, the single reply and reports are owned children. `Version` is the concurrency token. `ReviewSubmitted`, `ReviewEdited`, `ReviewHidden` and `ReviewRestored` are propagated asynchronously to `RatingSummary` — no rating statistics are stored here.
+
+### `Reviews`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `ReviewId` |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `BookingId` | `uuid` | Required; identity-only reference to the source booking |
+| `DinnerId` | `uuid` | Required; identity-only reference |
+| `AuthorUserId` | `uuid` | Required; `ReviewerRef.UserId` (I-REV-6: ≠ `SubjectOwnerId`) |
+| `AuthorRole` | `varchar(20)` | `GUEST` / `HOST` local copy of IAM role |
+| `SubjectType` | `varchar(20)` | `DINNER` / `HOST` / `MENU` / `GUEST` |
+| `SubjectId` | `uuid` | Required; identity-only reference |
+| `SubjectOwnerId` | `uuid` | Required; only this user may reply (I-REV-7) |
+| `OverallScore` | `integer` | Required; `RatingScore` 1–5 (I-REV-5) |
+| `Title` | `varchar(120)` | Nullable; trimmed |
+| `Body` | `varchar(2000)` | Required; trimmed |
+| `Status` | `varchar(20)` | `ReviewStatus.Name` — `PUBLISHED` / `HIDDEN` |
+| `SubmittedAtUtc` | `timestamptz` | Required |
+| `EditableUntilUtc` | `timestamptz` | Required; `submittedAt + 48 hours` (I-REV-8) |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`.
+- UNIQUE on (`BookingId`, `SubjectType`) — enforces I-REV-4 (one review per booking and subject type).
+- Index on (`SubjectType`, `SubjectId`, `Status`) for review lists; index on `SubmittedAtUtc`.
+
+### `ReviewCriteria`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `ReviewId` | `uuid` | PK part 1; FK → `Reviews.Id`, `ON DELETE CASCADE` |
+| `Criterion` | `varchar(20)` | PK part 2; e.g. `FOOD`, `HOSPITALITY`, `TASTE`, `RESPECT` |
+| `Score` | `integer` | Required; 1–5 |
+
+**Indexes / constraints**
+- Composite PK on (`ReviewId`, `Criterion`). The allowed criterion set per subject type (I-REV-5) is a domain rule in `Criterion.AllowedFor`, not a database CHECK.
+
+### `ReviewReplies`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `ReplyId` |
+| `ReviewId` | `uuid` | Required FK → `Reviews.Id`, `ON DELETE CASCADE` |
+| `AuthorId` | `uuid` | Required; must equal the review's `SubjectOwnerId` (I-REV-7) |
+| `Body` | `varchar(2000)` | Required |
+| `RepliedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; UNIQUE on `ReviewId` — at most one reply per review (I-REV-7).
+
+### `ReviewReports`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `ReviewId` | `uuid` | PK part 1; FK → `Reviews.Id`, `ON DELETE CASCADE` |
+| `ReporterId` | `uuid` | PK part 2; required |
+| `ReportedAtUtc` | `timestamptz` | PK part 3; required |
+| `Reason` | `varchar(1000)` | Required |
+
+**Indexes / constraints**
+- Composite PK on (`ReviewId`, `ReporterId`, `ReportedAtUtc`). Reports feed moderation only and never change the rating.
+
+---
+
+## 9. Design notes
 
 - **One aggregate for all four subject types:** a `DINNER`, `HOST`, `MENU` or `GUEST` review differs only in `SubjectRef.type` and its allowed criteria — not in lifecycle or storage. This replaces the old, separate "MenuReview" and "GuestRating" models.
 - **Ratings are eventually consistent:** the `Review` does not update a rating summary synchronously; it emits an event consumed by `RatingSummary` and then projected into search/profile views.

@@ -169,7 +169,52 @@ class ReviewSlot                        // local entity
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+Eligibility and deadlines are stored in a root row plus owned slots. The opportunity id **is** the `bookingId` that produced it, so there is exactly one opportunity per booking. `Version` is the concurrency token; expiry events go to the outbox, not to these tables.
+
+### `ReviewOpportunities`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `OpportunityId` = `bookingId` |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `BookingId` | `uuid` | Required; the source `BookingCompleted` booking |
+| `DinnerId` | `uuid` | Required; identity-only reference |
+| `HostId` | `uuid` | Required; identity-only reference |
+| `GuestId` | `uuid` | Required; identity-only reference |
+| `MenuId` | `uuid` | Required; identity-only reference |
+| `WindowOpensAtUtc` | `timestamptz` | Required; booking completion time |
+| `WindowClosesAtUtc` | `timestamptz` | Required; `opensAt + 14 days` (I-REV-3) |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`. Because `Id` equals `BookingId`, uniqueness per booking is structural; `BookingId` is still stored for traceability.
+- Index on `WindowClosesAtUtc` for the P17 expiry timer query.
+
+### `ReviewOpportunitySlots`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `SlotId` |
+| `OpportunityId` | `uuid` | Required FK → `ReviewOpportunities.Id`, `ON DELETE CASCADE` |
+| `ReviewerUserId` | `uuid` | Required; `ReviewerRef.UserId` — only this user may consume the slot (I-REV-2) |
+| `ReviewerRole` | `varchar(20)` | `GUEST` / `HOST` — local copy of IAM role |
+| `SubjectType` | `varchar(20)` | `DINNER` / `HOST` / `MENU` / `GUEST` |
+| `SubjectId` | `uuid` | Identity-only reference to the subject |
+| `Status` | `varchar(20)` | `SlotStatus.Name` — `OPEN` / `COMPLETED` / `EXPIRED` |
+| `ReviewId` | `uuid` | Nullable; set when the slot is consumed |
+| `CompletedAtUtc` | `timestamptz` | Nullable |
+
+**Indexes / constraints**
+- PK on `Id`; index on `OpportunityId`.
+- Partial UNIQUE index on `ReviewId` **where** `ReviewId IS NOT NULL` — a review cannot consume two slots (I-REV-2).
+- The "one slot per (`opportunityId`, `subjectType`)" rule is guaranteed at creation: guest slots are exactly `DINNER`, `HOST`, `MENU` and the host slot is `GUEST` (I-REV-1).
+
+---
+
+## 9. Design notes
 
 - **Idempotent consumption:** a slot becomes `COMPLETED` once; duplicate `SubmitReview` commands are rejected with `REVIEW_ALREADY_SUBMITTED` (I-REV-2 / I-REV-4 of `Review`).
 - **No-show exclusion:** `NO_SHOW` and cancelled bookings never open a host→guest slot, protecting the guest from retaliatory ratings (US-REV-02).

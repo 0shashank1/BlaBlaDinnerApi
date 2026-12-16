@@ -222,7 +222,62 @@ All menu events project into `MyMenusView` for `ListMyMenus`. The `MenuSnapshotF
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+One row for the menu root plus owned section and item rows. IDs are UUID v7 and database-generated values are never used. The `MenuSnapshot` is a published-language copy produced by `MenuSnapshotFactory`; it is **not** stored here — Dinner keeps its own immutable local replica at publish time (I-DIN-10).
+
+### `Menus`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `MenuId.Value`, never database-generated |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `HostId` | `uuid` | Required; identity-only reference to `HostProfile` |
+| `Title` | `varchar(80)` | Required; `MenuTitle.Value` (3–80 chars) |
+| `Description` | `text` | Required; may be empty |
+| `Cuisine` | `varchar(200)` | Required; `Cuisine.Value` |
+| `Status` | `varchar(20)` | `MenuStatus.Name` — `DRAFT` / `ACTIVE` / `ARCHIVED` |
+| `ClonedFrom` | `uuid` | Nullable; source `MenuId` when this menu was cloned |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; index on (`HostId`, `Status`) for a host's menu list.
+- The ≤ 10 sections, ≤ 20 items per section and "ARCHIVED is immutable" rules (I-MNU-6/7/8) are aggregate invariants, not database constraints.
+
+### `MenuSections`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `MenuSectionId.Value` |
+| `MenuId` | `uuid` | Required FK → `Menus.Id`, `ON DELETE CASCADE` |
+| `Name` | `varchar(200)` | Required |
+| `CourseType` | `varchar(20)` | `CourseType.Name` — `STARTER` / `MAIN` / `DESSERT` / `BEVERAGE` / `OTHER` |
+| `Description` | `text` | Nullable |
+| `DisplayOrder` | `integer` | Required; `DisplayOrder.Value` |
+
+**Indexes / constraints**
+- PK on `Id`; index on `MenuId`; UNIQUE on (`MenuId`, `DisplayOrder`) to make presentation order stable.
+
+### `MenuItems`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `MenuItemId.Value` |
+| `MenuSectionId` | `uuid` | Required FK → `MenuSections.Id`, `ON DELETE CASCADE` |
+| `Name` | `varchar(200)` | Required |
+| `Description` | `text` | Required; may be empty |
+| `DisplayOrder` | `integer` | Required |
+| `DietaryTags` | `text[]` | `DietaryTag.Name` values |
+| `Allergens` | `text[]` | `Allergen.Name` values |
+| `SpiceLevel` | `varchar(20)` | `SpiceLevel.Name` — `NONE` / `MILD` / `MEDIUM` / `HOT` |
+
+**Indexes / constraints**
+- PK on `Id`; index on `MenuSectionId`; UNIQUE on (`MenuSectionId`, `DisplayOrder`).
+
+---
+
+## 9. Design notes
 
 - **Why sections and items are inside the Menu aggregate:** the activation rule (every section has an item), case-insensitive uniqueness and contiguous ordering all span the whole tree. The tree is small (≤ 200 items) and edited by one host, so contention is negligible.
 - **Snapshot boundary:** a menu change and a published dinner are intentionally **eventually consistent** — the dinner holds `menuId`, `menuVersion` and an immutable `MenuSnapshot`, so it can serve a stable detail view even while the host edits the live menu (I-MNU-8).

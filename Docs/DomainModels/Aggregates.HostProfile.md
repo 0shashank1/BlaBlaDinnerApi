@@ -133,7 +133,42 @@ Read side: `HostPublicProfileView` (Profiles/Discovery projection) → `GetHostP
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+A single root row holds the profile. The small string collections (`Languages`, `CuisineSpecialties`) are stored as Postgres text arrays, and the rating snapshot is a local replica refreshed by `RatingSummaryUpdated` (P16) — never written by this context. `hostId` **is** `userId`, so a UNIQUE constraint on `UserId` guarantees one host profile per account.
+
+### `HostProfiles`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `uuid` | PK; `HostId.Value` = `userId` |
+| `UserId` | `uuid` | Required, UNIQUE; identity-only link to `UserAccount` (the same value as `Id`) |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `DisplayName` | `varchar(50)` | Required; `DisplayName.Value` (2–50 chars) |
+| `Bio` | `varchar(1000)` | Required; `Bio.Value` |
+| `PhotoUrl` | `varchar(2048)` | Nullable; `PhotoUrl.Value` |
+| `HomeBaseCity` | `varchar(200)` | Required; `HomeBase.City` |
+| `HomeBaseRegion` | `varchar(200)` | Nullable; `HomeBase.Region` |
+| `HomeBaseCountryCode` | `varchar(2)` | Required; ISO-3166 alpha-2 |
+| `VerificationStatus` | `varchar(20)` | `VerificationStatus.Name` — `UNVERIFIED` / `VERIFIED` / `REVOKED` |
+| `VerifiedAtUtc` | `timestamptz` | Nullable; `Verification.VerifiedAtUtc` |
+| `VerifiedBy` | `uuid` | Nullable; admin `userId` who verified |
+| `RatingAverage` | `numeric(3,2)` | Local `RatingSnapshot.Average` replica, e.g. `4.69` |
+| `RatingCount` | `integer` | Local `RatingSnapshot.Count` replica |
+| `Status` | `varchar(20)` | `ProfileStatus.Name` — `ACTIVE` |
+| `Languages` | `text[]` | `LanguageCode.Value` values, e.g. `en`, `te`, `hi` |
+| `CuisineSpecialties` | `text[]` | `CuisineTag.Value` values, e.g. `HYDERABADI` |
+| `CreatedAtUtc` | `timestamptz` | Required |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; UNIQUE on `UserId` (one host profile per account).
+- Index on `Status` for administration queries.
+- Reliability counters and rating statistics are **replicas**; the authoritative values live in Profiles' event handlers and `RatingSummary` respectively.
+
+---
+
+## 9. Design notes
 
 - Created **reactively**: IAM raises `HostRoleGranted` and policy P02 issues `CreateHostProfile`; there is no separate "create host profile" user action.
 - The rating snapshot is an intentional **denormalisation**: it avoids a synchronous call to the Reviews context on every profile read, and is safe to rebuild because `RatingSummaryUpdated` carries the authoritative values.

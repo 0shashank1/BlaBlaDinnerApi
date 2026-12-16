@@ -1,4 +1,5 @@
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlaBlaDinner.Infrastructure.Persistence;
@@ -7,6 +8,7 @@ public class BlaBlaDinnerDbContext(DbContextOptions<BlaBlaDinnerDbContext> optio
     : DbContext(options)
 {
     public DbSet<UserAccount> UserAccounts { get; set; } = null!;
+    public DbSet<HostProfile> HostProfiles { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

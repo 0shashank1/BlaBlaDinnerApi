@@ -114,7 +114,45 @@ Check: `distribution` sums to `0+0+1+2+10 = 13 = count`; `sum = 3×1 + 4×2 + 5�
 
 ---
 
-## 8. Design notes
+## 8. Database tables
+
+One row per subject plus an **inbox** that makes event application idempotent. `Count`, `Sum` and `Average` are derived from the five distribution buckets and are deliberately **not persisted** (I-REV-10), so they can never drift from the buckets.
+
+### `RatingSummaries`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `Id` | `varchar(80)` | PK; `SummaryId` = `subjectType#subjectId`, e.g. `HOST#7f3c…b001` |
+| `SubjectType` | `varchar(20)` | `DINNER` / `HOST` / `MENU` / `GUEST`; the part before `#` |
+| `SubjectId` | `uuid` | Identity-only reference; the part after `#` |
+| `Version` | `integer` | Required; concurrency token, starts at 1 |
+| `Bucket1` | `integer` | Number of 1-star reviews; ≥ 0 |
+| `Bucket2` | `integer` | Number of 2-star reviews; ≥ 0 |
+| `Bucket3` | `integer` | Number of 3-star reviews; ≥ 0 |
+| `Bucket4` | `integer` | Number of 4-star reviews; ≥ 0 |
+| `Bucket5` | `integer` | Number of 5-star reviews; ≥ 0 |
+| `UpdatedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- PK on `Id`; UNIQUE on (`SubjectType`, `SubjectId`).
+- Derived (not stored): `Count = Σ buckets`, `Sum = Σ (score × bucket)`, `Average = round(Sum / Count, 2)`.
+
+### `RatingSummaryInbox`
+
+| Column | Type | Constraints / notes |
+|---|---|---|
+| `SummaryId` | `varchar(80)` | PK part 1; FK → `RatingSummaries.Id`, `ON DELETE CASCADE` |
+| `ReviewId` | `uuid` | PK part 2; source `Review` id |
+| `ReviewVersion` | `integer` | PK part 3; aggregate version of the source event |
+| `ProcessedAtUtc` | `timestamptz` | Required |
+
+**Indexes / constraints**
+- Composite PK on (`SummaryId`, `ReviewId`, `ReviewVersion`) — at-least-once delivery of `ReviewSubmitted` / `ReviewEdited` / `ReviewHidden` / `ReviewRestored` can never double-count (I-REV-11).
+- The inbox survives rehydration, so a summary can be rebuilt by replaying published reviews without losing deduplication state.
+
+---
+
+## 9. Design notes
 
 - **Eventually consistent by design:** `Review` is the source of truth; the summary is a derived projection with its own aggregate so high-frequency rating reads never lock review rows.
 - **Rebuildability:** because all transitions are simple `add` / `remove` / `replace`, the summary can be rebuilt by replaying published reviews — useful for recovery and for tests.
