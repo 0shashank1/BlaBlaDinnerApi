@@ -1,5 +1,7 @@
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
+using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
+using BlaBlaDinner.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlaBlaDinner.Infrastructure.Persistence;
@@ -9,6 +11,8 @@ public class BlaBlaDinnerDbContext(DbContextOptions<BlaBlaDinnerDbContext> optio
 {
     public DbSet<UserAccount> UserAccounts { get; set; } = null!;
     public DbSet<HostProfile> HostProfiles { get; set; } = null!;
+    public DbSet<GuestProfile> GuestProfiles { get; set; } = null!;
+    public DbSet<GuestProfileReliabilityInboxEntry> GuestProfileReliabilityInbox { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
