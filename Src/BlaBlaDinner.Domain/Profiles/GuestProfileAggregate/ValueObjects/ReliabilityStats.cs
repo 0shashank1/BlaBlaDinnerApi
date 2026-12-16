@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.ValueObjects;
 
@@ -21,11 +23,11 @@ public sealed class ReliabilityStats : ValueObject
 
     public static ReliabilityStats Empty => new(0, 0, 0);
 
-    public static ReliabilityStats Create(int completedBookings, int lateCancellations, int noShows)
+    public static ErrorOr<ReliabilityStats> Create(int completedBookings, int lateCancellations, int noShows)
     {
         if (completedBookings < 0 || lateCancellations < 0 || noShows < 0)
         {
-            throw new ArgumentException("Reliability counters cannot be negative.");
+            return Errors.Profile.Invalid("Reliability counters", "Reliability counters cannot be negative.");
         }
 
         return new ReliabilityStats(completedBookings, lateCancellations, noShows);

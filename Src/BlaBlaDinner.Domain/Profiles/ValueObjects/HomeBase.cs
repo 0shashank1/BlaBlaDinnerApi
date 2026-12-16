@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.ValueObjects;
 
@@ -16,16 +18,18 @@ public sealed class HomeBase : ValueObject
         CountryCode = countryCode;
     }
 
-    public static HomeBase Create(string city, string? region, string countryCode)
+    public static HomeBase Unknown => new("Unknown", null, "IN");
+
+    public static ErrorOr<HomeBase> Create(string city, string? region, string countryCode)
     {
         if (string.IsNullOrWhiteSpace(city))
         {
-            throw new ArgumentException("City is required.", nameof(city));
+            return Errors.Profile.Required("City");
         }
 
         if (string.IsNullOrWhiteSpace(countryCode) || countryCode.Trim().Length != 2)
         {
-            throw new ArgumentException("Country code must be an ISO-3166-1 alpha-2 code.", nameof(countryCode));
+            return Errors.Profile.Invalid("Country code", "Country code must be an ISO-3166-1 alpha-2 code.");
         }
 
         return new HomeBase(

@@ -1,4 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
+using DomainErrors = BlaBlaDinner.Domain.Common.Errors.Errors;
 
 namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
@@ -14,16 +16,16 @@ public sealed class GeoPoint : ValueObject
         Longitude = longitude;
     }
 
-    public static GeoPoint Create(double latitude, double longitude)
+    public static ErrorOr<GeoPoint> Create(double latitude, double longitude)
     {
         if (latitude is < -90 or > 90)
         {
-            throw new ArgumentException("Latitude must be between -90 and 90.", nameof(latitude));
+            return DomainErrors.Common.Invalid("Common.Latitude", "Latitude must be between -90 and 90.");
         }
 
         if (longitude is < -180 or > 180)
         {
-            throw new ArgumentException("Longitude must be between -180 and 180.", nameof(longitude));
+            return DomainErrors.Common.Invalid("Common.Longitude", "Longitude must be between -180 and 180.");
         }
 
         return new GeoPoint(latitude, longitude);

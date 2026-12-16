@@ -1,9 +1,11 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Reviews.Events;
 using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.Entities;
 using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.Events;
 using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate;
 
@@ -60,7 +62,7 @@ public sealed class ReviewOpportunity : AggregateRoot<OpportunityId>
     /// I-REV-1: only a completed booking opens slots. Guest → DINNER/HOST/MENU; Host → GUEST
     /// only when the booking was attended (a NO_SHOW never grants a retaliatory review).
     /// </summary>
-    public static ReviewOpportunity Open(
+    public static ErrorOr<ReviewOpportunity> Open(
         BookingId bookingId,
         DinnerId dinnerId,
         HostId hostId,
@@ -72,22 +74,68 @@ public sealed class ReviewOpportunity : AggregateRoot<OpportunityId>
         int windowDays = ReviewWindow.DefaultDurationDays)
     {
         var guest = ReviewerRef.Create(guestId.Value, ReviewerRole.Guest);
+        if (guest.IsError)
+        {
+            return guest.Errors;
+        }
+
         var host = ReviewerRef.Create(hostId.Value, ReviewerRole.Host);
+        if (host.IsError)
+        {
+            return host.Errors;
+        }
+
+        var dinnerSubject = SubjectRef.Create(SubjectType.Dinner, dinnerId.Value);
+        if (dinnerSubject.IsError)
+        {
+            return dinnerSubject.Errors;
+        }
+
+        var hostSubject = SubjectRef.Create(SubjectType.Host, hostId.Value);
+        if (hostSubject.IsError)
+        {
+            return hostSubject.Errors;
+        }
+
+        var menuSubject = SubjectRef.Create(SubjectType.Menu, menuId.Value);
+        if (menuSubject.IsError)
+        {
+            return menuSubject.Errors;
+        }
+
         var slots = new List<ReviewSlot>
         {
-            ReviewSlot.Open(guest, SubjectRef.Create(SubjectType.Dinner, dinnerId.Value)),
-            ReviewSlot.Open(guest, SubjectRef.Create(SubjectType.Host, hostId.Value)),
-            ReviewSlot.Open(guest, SubjectRef.Create(SubjectType.Menu, menuId.Value))
+            ReviewSlot.Open(guest.Value, dinnerSubject.Value),
+            ReviewSlot.Open(guest.Value, hostSubject.Value),
+            ReviewSlot.Open(guest.Value, menuSubject.Value)
         };
 
         if (attended)
         {
-            slots.Add(ReviewSlot.Open(host, SubjectRef.Create(SubjectType.Guest, guestId.Value)));
+            var guestSubject = SubjectRef.Create(SubjectType.Guest, guestId.Value);
+            if (guestSubject.IsError)
+            {
+                return guestSubject.Errors;
+            }
+
+            slots.Add(ReviewSlot.Open(host.Value, guestSubject.Value));
+        }
+
+        var id = OpportunityId.Create(bookingId.Value);
+        if (id.IsError)
+        {
+            return id.Errors;
+        }
+
+        var window = ReviewWindow.Create(completedAtUtc, windowDays);
+        if (window.IsError)
+        {
+            return window.Errors;
         }
 
         var opportunity = new ReviewOpportunity(
-            OpportunityId.Create(bookingId.Value), bookingId, dinnerId, hostId, guestId, menuId,
-            ReviewWindow.Create(completedAtUtc, windowDays), slots,
+            id.Value, bookingId, dinnerId, hostId, guestId, menuId,
+            window.Value, slots,
             version: 1, utcNow, utcNow);
 
         opportunity.Raise(new ReviewOpportunityOpened(
@@ -120,33 +168,38 @@ public sealed class ReviewOpportunity : AggregateRoot<OpportunityId>
     /// I-REV-2: consume once, only while the window is open, only by the designated reviewer.
     /// Idempotent by reviewId — a duplicate delivery of the same review is a no-op.
     /// </summary>
-    public void ConsumeSlot(SlotId slotId, Guid reviewerId, ReviewId reviewId, DateTime utcNow)
+    public ErrorOr<Success> ConsumeSlot(
+        SlotId slotId, Guid reviewerId, ReviewId reviewId, DateTime utcNow)
     {
-        var slot = _slots.SingleOrDefault(candidate => candidate.Id == slotId)
-            ?? throw new InvalidOperationException("REVIEW_SLOT_NOT_FOUND: slot does not belong to this opportunity.");
+        var slot = _slots.SingleOrDefault(candidate => candidate.Id == slotId);
+        if (slot is null)
+        {
+            return Errors.Review.SlotNotFound;
+        }
 
         if (slot.ReviewId == reviewId)
         {
-            return;
+            return Result.Success;
         }
 
         if (!slot.IsOpen)
         {
-            throw new InvalidOperationException("REVIEW_SLOT_UNAVAILABLE: slot is no longer OPEN.");
+            return Errors.Review.SlotUnavailable;
         }
 
         if (!Window.IsOpen(utcNow))
         {
-            throw new InvalidOperationException("REVIEW_WINDOW_CLOSED: the 14-day window has passed.");
+            return Errors.Review.WindowClosed;
         }
 
         if (slot.Reviewer.UserId != reviewerId)
         {
-            throw new InvalidOperationException("REVIEWER_MISMATCH: only the designated reviewer may use this slot.");
+            return Errors.Review.ReviewerMismatch;
         }
 
         slot.Consume(reviewId, utcNow);
         BumpVersion(utcNow);
+        return Result.Success;
     }
 
     /// <summary>Timer P17: expires every still-open slot once the window closes.</summary>

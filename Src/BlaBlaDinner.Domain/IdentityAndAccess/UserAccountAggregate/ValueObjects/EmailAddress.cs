@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 
@@ -17,11 +19,11 @@ public sealed class EmailAddress : ValueObject
         Value = value;
     }
 
-    public static EmailAddress Create(string email)
+    public static ErrorOr<EmailAddress> Create(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            throw new ArgumentException("Email is required.", nameof(email));
+            return Errors.IdentityAndAccess.Required("Email");
         }
 
         var normalized = email.Trim().ToLowerInvariant();
@@ -32,11 +34,14 @@ public sealed class EmailAddress : ValueObject
             normalized.StartsWith('@') ||
             normalized.EndsWith('@'))
         {
-            throw new ArgumentException("Email is not valid.", nameof(email));
+            return Errors.IdentityAndAccess.Invalid("Email", "Email is not valid.");
         }
 
         return new EmailAddress(normalized);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static EmailAddress Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

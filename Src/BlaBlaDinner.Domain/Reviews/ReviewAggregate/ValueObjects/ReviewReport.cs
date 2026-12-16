@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewAggregate.ValueObjects;
 
@@ -16,20 +18,23 @@ public sealed class ReviewReport : ValueObject
         ReportedAtUtc = reportedAtUtc;
     }
 
-    public static ReviewReport Create(Guid reporterId, string reason, DateTime reportedAtUtc)
+    public static ErrorOr<ReviewReport> Create(Guid reporterId, string reason, DateTime reportedAtUtc)
     {
         if (reporterId == Guid.Empty)
         {
-            throw new ArgumentException("Reporter id is required.", nameof(reporterId));
+            return Errors.Review.Invalid("Reporter id", "Reporter id is required.");
         }
 
         if (string.IsNullOrWhiteSpace(reason))
         {
-            throw new ArgumentException("Report reason is required.", nameof(reason));
+            return Errors.Review.Required("Report reason");
         }
 
         return new ReviewReport(reporterId, reason.Trim(), reportedAtUtc);
     }
+
+    public static ReviewReport Rehydrate(Guid reporterId, string reason, DateTime reportedAtUtc) =>
+        new(reporterId, reason, reportedAtUtc);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

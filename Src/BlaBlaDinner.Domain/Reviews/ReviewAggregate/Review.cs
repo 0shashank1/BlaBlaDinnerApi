@@ -1,9 +1,11 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Reviews.Events;
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate.Entities;
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate.Events;
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewAggregate;
 
@@ -69,6 +71,7 @@ public sealed class Review : AggregateRoot<ReviewId>
     public int Version { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
+    public IReadOnlyList<CriterionScore> Criteria => _criteria.AsReadOnly();
     public IReadOnlyList<ReviewReport> Reports => _reports.AsReadOnly();
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
@@ -77,7 +80,7 @@ public sealed class Review : AggregateRoot<ReviewId>
     /// is enforced by the repository's unique index, since it spans multiple aggregate instances.
     /// Reviews are published immediately in the MVP.
     /// </summary>
-    public static Review Submit(
+    public static ErrorOr<Review> Submit(
         ReviewId reviewId,
         BookingId bookingId,
         DinnerId dinnerId,
@@ -89,21 +92,25 @@ public sealed class Review : AggregateRoot<ReviewId>
         ReviewText text,
         DateTime utcNow)
     {
-        var rating = Rating.Create(subject.Type, overall, criteria);
-
         if (author.UserId == subjectOwnerId)
         {
-            throw new InvalidOperationException("REVIEW_SELF_NOT_ALLOWED: author cannot review themselves.");
+            return Errors.Review.SelfNotAllowed;
+        }
+
+        var rating = Rating.Create(subject.Type, overall, criteria);
+        if (rating.IsError)
+        {
+            return rating.Errors;
         }
 
         var review = new Review(
-            reviewId, bookingId, dinnerId, author, subject, subjectOwnerId, rating, text,
+            reviewId, bookingId, dinnerId, author, subject, subjectOwnerId, rating.Value, text,
             ReviewStatus.Published, null, [],
             utcNow, utcNow.AddHours(EditWindowHours), version: 1, utcNow);
 
         review.Raise(new ReviewSubmitted(
             reviewId.Value, bookingId.Value, subject.Type.Name, subject.Id,
-            rating.Overall.Value, author.UserId, utcNow));
+            rating.Value.Overall.Value, author.UserId, utcNow));
         return review;
     }
 
@@ -128,57 +135,81 @@ public sealed class Review : AggregateRoot<ReviewId>
             status, reply, reports, submittedAtUtc, editableUntilUtc, version, updatedAtUtc);
 
     /// <summary>I-REV-8: author only, within 48 h, while PUBLISHED.</summary>
-    public void Edit(
+    public ErrorOr<Success> Edit(
         RatingScore overall,
         IEnumerable<CriterionScore> criteria,
         ReviewText text,
         Guid authorId,
         DateTime utcNow)
     {
-        EnsureAuthor(authorId);
+        var author = EnsureAuthor(authorId);
+        if (author.IsError)
+        {
+            return author.Errors;
+        }
+
         if (Status != ReviewStatus.Published)
         {
-            throw new InvalidOperationException("REVIEW_NOT_EDITABLE: hidden reviews cannot be edited.");
+            return Errors.Review.NotEditable;
         }
 
         if (utcNow > EditableUntilUtc)
         {
-            throw new InvalidOperationException("REVIEW_EDIT_WINDOW_CLOSED: edits are allowed for 48 hours.");
+            return Errors.Review.EditWindowClosed;
+        }
+
+        var rating = Rating.Create(Subject.Type, overall, criteria);
+        if (rating.IsError)
+        {
+            return rating.Errors;
         }
 
         var oldScore = Rating.Overall.Value;
-        Rating = Rating.Create(Subject.Type, overall, criteria);
+        Rating = rating.Value;
         Text = text;
 
         BumpVersion(utcNow);
         Raise(new ReviewEdited(Id.Value, oldScore, Rating.Overall.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>I-REV-7: at most one reply, and only by the subject owner.</summary>
-    public void ReplyToReview(Guid authorId, string body, DateTime utcNow)
+    public ErrorOr<Success> ReplyToReview(Guid authorId, string body, DateTime utcNow)
     {
         if (authorId != SubjectOwnerId)
         {
-            throw new InvalidOperationException("REVIEW_REPLY_FORBIDDEN: only the subject owner may reply.");
+            return Errors.Review.ReplyForbidden;
         }
 
         if (Reply is not null)
         {
-            throw new InvalidOperationException("REVIEW_REPLY_EXISTS: a review has at most one reply.");
+            return Errors.Review.ReplyExists;
         }
 
-        Reply = ReviewReply.Create(authorId, body, utcNow);
+        var reply = ReviewReply.Create(authorId, body, utcNow);
+        if (reply.IsError)
+        {
+            return reply.Errors;
+        }
+
+        Reply = reply.Value;
         BumpVersion(utcNow);
         Raise(new ReviewReplied(Id.Value, Reply.Id, authorId, utcNow));
+        return Result.Success;
     }
 
-    public void Report(Guid reporterId, string reason, DateTime utcNow)
+    public ErrorOr<Success> Report(Guid reporterId, string reason, DateTime utcNow)
     {
         var report = ReviewReport.Create(reporterId, reason, utcNow);
-        _reports.Add(report);
+        if (report.IsError)
+        {
+            return report.Errors;
+        }
 
+        _reports.Add(report.Value);
         BumpVersion(utcNow);
-        Raise(new ReviewReported(Id.Value, reporterId, report.Reason, utcNow));
+        Raise(new ReviewReported(Id.Value, reporterId, report.Value.Reason, utcNow));
+        return Result.Success;
     }
 
     /// <summary>I-REV-9: hiding removes the score from RatingSummary (handled downstream).</summary>
@@ -213,13 +244,8 @@ public sealed class Review : AggregateRoot<ReviewId>
         return events;
     }
 
-    private void EnsureAuthor(Guid authorId)
-    {
-        if (authorId != Author.UserId)
-        {
-            throw new InvalidOperationException("REVIEW_NOT_OWNED: only the author may edit a review.");
-        }
-    }
+    private ErrorOr<Success> EnsureAuthor(Guid authorId) =>
+        authorId == Author.UserId ? Result.Success : Errors.Review.NotOwned;
 
     private void BumpVersion(DateTime utcNow)
     {

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 
@@ -16,15 +18,18 @@ public sealed class UserId : ValueObject
 
     public static UserId CreateUnique() => new(Guid.CreateVersion7());
 
-    public static UserId Create(Guid value)
+    public static ErrorOr<UserId> Create(Guid value)
     {
         if (value == Guid.Empty)
         {
-            throw new ArgumentException("User id cannot be empty.", nameof(value));
+            return Errors.IdentityAndAccess.Invalid("User id", "Id cannot be empty.");
         }
 
         return new UserId(value);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static UserId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

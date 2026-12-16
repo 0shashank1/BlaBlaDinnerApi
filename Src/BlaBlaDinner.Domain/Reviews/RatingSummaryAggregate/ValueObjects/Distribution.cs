@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate.ValueObjects;
 
@@ -21,40 +23,62 @@ public sealed class Distribution : ValueObject
 
     public int this[int score] => _buckets[score - 1];
 
-    public static Distribution Rehydrate(int one, int two, int three, int four, int five)
+    public static ErrorOr<Distribution> Rehydrate(int one, int two, int three, int four, int five)
     {
         var buckets = new[] { one, two, three, four, five };
-        if (buckets.Any(count => count < 0))
+        return buckets.Any(count => count < 0)
+            ? Errors.Review.Invalid("Distribution", "Distribution buckets cannot be negative.")
+            : new Distribution(buckets);
+    }
+
+    public ErrorOr<Distribution> Add(int score)
+    {
+        var validScore = Validate(score);
+        if (validScore.IsError)
         {
-            throw new ArgumentException("Distribution buckets cannot be negative.");
+            return validScore.Errors;
         }
 
+        var buckets = Copy();
+        buckets[validScore.Value - 1]++;
         return new Distribution(buckets);
     }
 
-    public Distribution Add(int score)
+    public ErrorOr<Distribution> Remove(int score)
     {
-        var buckets = Copy();
-        buckets[Validate(score) - 1]++;
-        return new Distribution(buckets);
-    }
+        var validScore = Validate(score);
+        if (validScore.IsError)
+        {
+            return validScore.Errors;
+        }
 
-    public Distribution Remove(int score)
-    {
         var buckets = Copy();
-        var index = Validate(score) - 1;
+        var index = validScore.Value - 1;
         if (buckets[index] == 0)
         {
-            throw new InvalidOperationException("DISTRIBUTION_UNDERFLOW: no review at this score to remove.");
+            return Errors.Review.DistributionUnderflow;
         }
 
         buckets[index]--;
         return new Distribution(buckets);
     }
 
-    public Distribution Replace(int oldScore, int newScore) => Remove(oldScore).Add(newScore);
+    public ErrorOr<Distribution> Replace(int oldScore, int newScore)
+    {
+        var removed = Remove(oldScore);
+        if (removed.IsError)
+        {
+            return removed.Errors;
+        }
 
-    private static int Validate(int score) => RatingScore.Create(score).Value;
+        return removed.Value.Add(newScore);
+    }
+
+    private static ErrorOr<int> Validate(int score)
+    {
+        var ratingScore = RatingScore.Create(score);
+        return ratingScore.IsError ? ratingScore.Errors : ratingScore.Value.Value;
+    }
 
     private int[] Copy() => (int[])_buckets.Clone();
 

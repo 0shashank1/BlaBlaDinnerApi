@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Profiles.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
 
@@ -22,21 +24,21 @@ public sealed class Verification : ValueObject
 
     public static Verification Unverified => new(VerificationStatus.Unverified, null, null);
 
-    public Verification Verify(Guid adminId, DateTime utcNow)
+    public ErrorOr<Verification> Verify(Guid adminId, DateTime utcNow)
     {
         if (adminId == Guid.Empty)
         {
-            throw new ArgumentException("Verifier id is required.", nameof(adminId));
+            return Errors.Profile.Required("Verifier id");
         }
 
         return new Verification(VerificationStatus.Verified, utcNow, adminId);
     }
 
-    public Verification Revoke(Guid adminId)
+    public ErrorOr<Verification> Revoke(Guid adminId)
     {
         if (adminId == Guid.Empty)
         {
-            throw new ArgumentException("Verifier id is required.", nameof(adminId));
+            return Errors.Profile.Required("Verifier id");
         }
 
         return new Verification(VerificationStatus.Revoked, null, adminId);

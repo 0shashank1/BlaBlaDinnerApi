@@ -1,6 +1,7 @@
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Profiles.ValueObjects;
+using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -22,7 +23,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
         builder.HasKey(profile => profile.Id);
         builder.Property(profile => profile.Id)
             .ValueGeneratedNever()
-            .HasConversion(id => id.Value, value => HostId.Create(value));
+            .HasConversion(id => id.Value, value => HostId.Rehydrate(value));
 
         // hostId == userId (I-PRF-H1): a UNIQUE index guarantees one profile per account.
         builder.Property(profile => profile.UserId)
@@ -40,13 +41,13 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .HasColumnName("DisplayName")
             .HasMaxLength(DisplayName.MaxLength)
             .IsRequired()
-            .HasConversion(name => name.Value, value => DisplayName.Create(value));
+            .HasConversion(name => name.Value, value => DisplayName.Rehydrate(value));
 
         builder.Property(profile => profile.Bio)
             .HasColumnName("Bio")
             .HasMaxLength(Bio.MaxLength)
             .IsRequired()
-            .HasConversion(bio => bio.Value, value => Bio.Create(value));
+            .HasConversion(bio => bio.Value, value => Bio.Rehydrate(value));
 
         // PhotoUrl wraps a nullable string: convertsNulls keeps null as "no photo" instead of
         // materialising a null VO reference, which the aggregate never allows.
@@ -85,7 +86,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
                 .IsRequired()
                 .HasConversion(
                     status => status.Name,
-                    name => ParseVerificationStatus(name));
+                    name => Enumeration.Rehydrate<VerificationStatus>(name));
             verification.Property(value => value.VerifiedAtUtc)
                 .HasColumnName("VerifiedAtUtc");
             verification.Property(value => value.VerifiedBy)
@@ -111,7 +112,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .IsRequired()
             .HasConversion(
                 status => status.Name,
-                name => ParseProfileStatus(name));
+                name => Enumeration.Rehydrate<ProfileStatus>(name));
 
         builder.Property(profile => profile.Languages)
             .HasColumnName("Languages")
@@ -120,7 +121,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 languages => languages.Select(language => language.Value).ToArray(),
-                values => values.Select(ParseLanguageCode).ToArray());
+                values => values.Select(LanguageCode.Rehydrate).ToArray());
 
         builder.Property(profile => profile.CuisineSpecialties)
             .HasColumnName("CuisineSpecialties")
@@ -129,7 +130,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Value).ToArray(),
-                values => values.Select(ParseCuisineTag).ToArray());
+                values => values.Select(CuisineTag.Rehydrate).ToArray());
 
         // Optimistic concurrency for SaveAsync(profile, expectedVersion).
         builder.Property(profile => profile.Version)
@@ -148,21 +149,7 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
         builder.Ignore(profile => profile.DomainEvents);
     }
 
-    private static ProfileStatus ParseProfileStatus(string name) => name switch
-    {
-        "ACTIVE" => ProfileStatus.Active,
-        _ => throw new InvalidOperationException($"Unknown profile status '{name}'.")
-    };
 
-    private static VerificationStatus ParseVerificationStatus(string name) => name switch
-    {
-        "UNVERIFIED" => VerificationStatus.Unverified,
-        "VERIFIED" => VerificationStatus.Verified,
-        "REVOKED" => VerificationStatus.Revoked,
-        _ => throw new InvalidOperationException($"Unknown verification status '{name}'.")
-    };
 
-    private static LanguageCode ParseLanguageCode(string value) => LanguageCode.Create(value);
 
-    private static CuisineTag ParseCuisineTag(string value) => CuisineTag.Create(value);
 }

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Menu.MenuAggregate.ValueObjects;
 
@@ -13,15 +15,18 @@ public sealed class MenuSectionId : ValueObject
 
     public static MenuSectionId CreateUnique() => new(Guid.CreateVersion7());
 
-    public static MenuSectionId Create(Guid value)
+    public static ErrorOr<MenuSectionId> Create(Guid value)
     {
         if (value == Guid.Empty)
         {
-            throw new ArgumentException("Menu section id cannot be empty.", nameof(value));
+            return Errors.Menu.Invalid("Menu section id", "Menu section id cannot be empty.");
         }
 
         return new MenuSectionId(value);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static MenuSectionId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

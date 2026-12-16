@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Menu.MenuAggregate.ValueObjects;
 
@@ -15,24 +17,27 @@ public sealed class MenuTitle : ValueObject
         Value = value;
     }
 
-    public static MenuTitle Create(string title)
+    public static ErrorOr<MenuTitle> Create(string title)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
-            throw new ArgumentException("Menu title is required.", nameof(title));
+            return Errors.Menu.Required("Menu title");
         }
 
         var value = title.Trim();
 
         if (value.Length < MinLength || value.Length > MaxLength)
         {
-            throw new ArgumentException(
-                $"Menu title must be between {MinLength} and {MaxLength} characters.",
-                nameof(title));
+            return Errors.Menu.Invalid(
+                "Menu title",
+                $"Menu title must be between {MinLength} and {MaxLength} characters.");
         }
 
         return new MenuTitle(value);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static MenuTitle Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

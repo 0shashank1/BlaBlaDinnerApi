@@ -3,6 +3,7 @@ using BlaBlaDinner.Domain.Dinner.DinnerAggregate;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Entities;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Enums;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -31,18 +32,18 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
         builder.HasKey(dinner => dinner.Id);
         builder.Property(dinner => dinner.Id)
             .ValueGeneratedNever()
-            .HasConversion(id => id.Value, value => DinnerId.Create(value));
+            .HasConversion(id => id.Value, value => DinnerId.Rehydrate(value));
 
         builder.Property(dinner => dinner.HostId)
             .HasColumnName("HostId")
             .IsRequired()
-            .HasConversion(id => id.Value, value => HostId.Create(value));
+            .HasConversion(id => id.Value, value => HostId.Rehydrate(value));
 
         builder.Property(dinner => dinner.Status)
             .HasColumnName("Status")
             .HasMaxLength(20)
             .IsRequired()
-            .HasConversion(status => status.Name, name => ParseDinnerStatus(name));
+            .HasConversion(status => status.Name, name => Enumeration.Rehydrate<DinnerStatus>(name));
 
         builder.HasIndex(dinner => dinner.Status)
             .HasDatabaseName("IX_Dinners_Status");
@@ -51,7 +52,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .HasColumnName("Title")
             .HasMaxLength(200)
             .IsRequired()
-            .HasConversion(title => title.Value, value => DinnerTitle.Create(value));
+            .HasConversion(title => title.Value, value => DinnerTitle.Rehydrate(value));
 
         builder.Property(dinner => dinner.Description)
             .HasColumnName("Description")
@@ -59,7 +60,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .IsRequired()
             .HasConversion(
                 description => description.Value,
-                value => DinnerDescription.Create(value));
+                value => DinnerDescription.Rehydrate(value));
 
         builder.OwnsOne(dinner => dinner.MenuRef, menuRef =>
         {
@@ -199,7 +200,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             policy.Property(value => value.Mode)
                 .HasColumnName("BookingPolicyMode")
                 .HasMaxLength(30)
-                .HasConversion(mode => mode.Name, name => ParseBookingMode(name));
+                .HasConversion(mode => mode.Name, name => Enumeration.Rehydrate<BookingMode>(name));
             policy.Property(value => value.ApprovalTimeoutHours)
                 .HasColumnName("BookingPolicyApprovalTimeoutHours");
         });
@@ -209,7 +210,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             policy.Property(value => value.Type)
                 .HasColumnName("CancellationPolicyType")
                 .HasMaxLength(20)
-                .HasConversion(type => type.Name, name => ParseCancellationPolicyType(name));
+                .HasConversion(type => type.Name, name => Enumeration.Rehydrate<CancellationPolicyType>(name));
             policy.Property(value => value.FreeCancellationHoursBeforeStart)
                 .HasColumnName("CancellationPolicyFreeCancellationHoursBeforeStart");
         });
@@ -230,7 +231,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Name).ToArray(),
-                names => names.Select(ParseDietaryTag).ToArray());
+                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray());
 
         builder.Property(dinner => dinner.CuisineTags)
             .HasColumnName("CuisineTags")
@@ -240,7 +241,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Value).ToArray(),
-                values => values.Select(CuisineTag.Create).ToArray());
+                values => values.Select(CuisineTag.Rehydrate).ToArray());
 
         // Optimistic concurrency for SaveAsync(dinner, expectedVersion).
         builder.Property(dinner => dinner.Version)
@@ -268,17 +269,17 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
 
             allocations.Property(allocation => allocation.Id)
                 .ValueGeneratedNever()
-                .HasConversion(id => id.Value, value => AllocationId.Create(value));
+                .HasConversion(id => id.Value, value => AllocationId.Rehydrate(value));
 
             allocations.Property(allocation => allocation.BookingId)
                 .HasColumnName("BookingId")
                 .IsRequired()
-                .HasConversion(id => id.Value, value => BookingId.Create(value));
+                .HasConversion(id => id.Value, value => BookingId.Rehydrate(value));
 
             allocations.Property(allocation => allocation.GuestId)
                 .HasColumnName("GuestId")
                 .IsRequired()
-                .HasConversion(id => id.Value, value => GuestId.Create(value));
+                .HasConversion(id => id.Value, value => GuestId.Rehydrate(value));
 
             allocations.Property(allocation => allocation.Slots)
                 .HasColumnName("Slots")
@@ -288,7 +289,7 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
                 .HasColumnName("Status")
                 .HasMaxLength(20)
                 .IsRequired()
-                .HasConversion(status => status.Name, name => ParseAllocationStatus(name));
+                .HasConversion(status => status.Name, name => Enumeration.Rehydrate<AllocationStatus>(name));
 
             allocations.Property(allocation => allocation.ReservedAtUtc)
                 .HasColumnName("ReservedAtUtc")
@@ -328,50 +329,10 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
         builder.Ignore(dinner => dinner.DomainEvents);
     }
 
-    private static DinnerStatus ParseDinnerStatus(string name) => name switch
-    {
-        "DRAFT" => DinnerStatus.Draft,
-        "PUBLISHED" => DinnerStatus.Published,
-        "BOOKING_CLOSED" => DinnerStatus.BookingClosed,
-        "CANCELLED" => DinnerStatus.Cancelled,
-        "COMPLETED" => DinnerStatus.Completed,
-        _ => throw new InvalidOperationException($"Unknown dinner status '{name}'.")
-    };
 
-    private static AllocationStatus ParseAllocationStatus(string name) => name switch
-    {
-        "RESERVED" => AllocationStatus.Reserved,
-        "RELEASED" => AllocationStatus.Released,
-        _ => throw new InvalidOperationException($"Unknown allocation status '{name}'.")
-    };
 
-    private static BookingMode ParseBookingMode(string name) => name switch
-    {
-        "INSTANT" => BookingMode.Instant,
-        "REQUIRES_APPROVAL" => BookingMode.RequiresApproval,
-        _ => throw new InvalidOperationException($"Unknown booking mode '{name}'.")
-    };
 
-    private static CancellationPolicyType ParseCancellationPolicyType(string name) => name switch
-    {
-        "FLEXIBLE" => CancellationPolicyType.Flexible,
-        "MODERATE" => CancellationPolicyType.Moderate,
-        "STRICT" => CancellationPolicyType.Strict,
-        _ => throw new InvalidOperationException($"Unknown cancellation policy type '{name}'.")
-    };
 
-    private static DietaryTag ParseDietaryTag(string name) => name switch
-    {
-        "VEGETARIAN" => DietaryTag.Vegetarian,
-        "VEGAN" => DietaryTag.Vegan,
-        "NON_VEGETARIAN" => DietaryTag.NonVegetarian,
-        "HALAL" => DietaryTag.Halal,
-        "JAIN" => DietaryTag.Jain,
-        "GLUTEN_FREE" => DietaryTag.GlutenFree,
-        "DAIRY_FREE" => DietaryTag.DairyFree,
-        "NUT_FREE" => DietaryTag.NutFree,
-        _ => throw new InvalidOperationException($"Unknown dietary tag '{name}'.")
-    };
 
     private static SnapshotDto ToSnapshotDto(MenuSnapshot snapshot) => new(
         snapshot.Title,

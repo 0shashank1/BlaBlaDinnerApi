@@ -1,4 +1,4 @@
-using BlaBlaDinner.Domain.MenuAggregate;
+using BlaBlaDinner.Domain.Menu.MenuAggregate;
 
 namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 

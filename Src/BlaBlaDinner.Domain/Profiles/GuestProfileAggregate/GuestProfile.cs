@@ -1,9 +1,11 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Profiles.Events;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.Enums;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.Events;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Profiles.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
 
@@ -75,15 +77,15 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
     /// <summary>I-PRF-G1: exactly one profile per user; id equals the user id.</summary>
-    public static GuestProfile Create(GuestId guestId, Guid userId, DisplayName displayName, DateTime utcNow)
+    public static ErrorOr<GuestProfile> Create(GuestId guestId, Guid userId, DisplayName displayName, DateTime utcNow)
     {
         var profile = new GuestProfile(
             guestId,
             userId,
             displayName,
-            Bio.Create(null),
+            Bio.Empty,
             PhotoUrl.Create(null),
-            HomeBase.Create("Unknown", null, "IN"),
+            HomeBase.Unknown,
             [],
             [],
             ReliabilityStats.Empty,
@@ -120,7 +122,7 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
             createdAtUtc, updatedAtUtc);
 
     /// <summary>I-PRF-G4: only the owning user may edit profile fields.</summary>
-    public void Update(
+    public ErrorOr<Success> Update(
         DisplayName displayName,
         Bio bio,
         PhotoUrl photoUrl,
@@ -130,7 +132,11 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
         Guid actorId,
         DateTime utcNow)
     {
-        EnsureOwner(actorId);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
 
         DisplayName = displayName;
         Bio = bio;
@@ -143,32 +149,39 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
 
         BumpVersion(utcNow);
         Raise(new GuestProfileUpdated(Id.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// I-PRF-G2/G3: applies a booking reliability event at most once per bookingId. Duplicate
     /// deliveries of BookingCompleted / BookingCancelledByGuest(late) / NoShowRecorded are no-ops.
     /// </summary>
-    public void ApplyReliabilityEvent(ReliabilityEventType type, Guid bookingId, DateTime utcNow)
+    public ErrorOr<Success> ApplyReliabilityEvent(ReliabilityEventType type, Guid bookingId, DateTime utcNow)
     {
         if (bookingId == Guid.Empty)
         {
-            throw new ArgumentException("Booking id is required.", nameof(bookingId));
+            return Errors.Profile.Required("Booking id");
         }
 
-        if (!_processedReliabilityBookingIds.Add(bookingId))
-        {
-            return;
-        }
-
-        Reliability = type switch
+        ErrorOr<ReliabilityStats> updated = type switch
         {
             ReliabilityEventType.BookingCompleted => Reliability.RecordCompleted(),
             ReliabilityEventType.BookingCancelledByGuestLate => Reliability.RecordLateCancellation(),
             ReliabilityEventType.NoShowRecorded => Reliability.RecordNoShow(),
-            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown reliability event")
+            _ => Errors.Profile.UnknownReliabilityEvent
         };
 
+        if (updated.IsError)
+        {
+            return updated.Errors;
+        }
+
+        if (!_processedReliabilityBookingIds.Add(bookingId))
+        {
+            return Result.Success;
+        }
+
+        Reliability = updated.Value;
         BumpVersion(utcNow);
         Raise(new GuestReliabilityUpdated(
             Id.Value,
@@ -176,6 +189,7 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
             Reliability.LateCancellations,
             Reliability.NoShows,
             utcNow));
+        return Result.Success;
     }
 
     /// <summary>
@@ -199,12 +213,14 @@ public sealed class GuestProfile : AggregateRoot<GuestId>
         return events;
     }
 
-    private void EnsureOwner(Guid actorId)
+    private ErrorOr<Success> EnsureOwner(Guid actorId)
     {
         if (actorId != UserId)
         {
-            throw new InvalidOperationException("Only the owning user may update this profile.");
+            return Errors.Profile.NotOwner;
         }
+
+        return Result.Success;
     }
 
     private void BumpVersion(DateTime utcNow)

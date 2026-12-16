@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -14,16 +16,16 @@ public sealed class MenuRef : ValueObject
         MenuVersion = menuVersion;
     }
 
-    public static MenuRef Create(Guid menuId, int menuVersion)
+    public static ErrorOr<MenuRef> Create(Guid menuId, int menuVersion)
     {
         if (menuId == Guid.Empty)
         {
-            throw new ArgumentException("Menu id cannot be empty.", nameof(menuId));
+            return Errors.Dinner.Invalid("Menu id", "Menu id cannot be empty.");
         }
 
         if (menuVersion < 1)
         {
-            throw new ArgumentException("Menu version must be at least 1.", nameof(menuVersion));
+            return Errors.Dinner.Invalid("Menu version", "Menu version must be at least 1.");
         }
 
         return new MenuRef(menuId, menuVersion);

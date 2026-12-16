@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -22,28 +24,35 @@ public sealed class Pricing : ValueObject
 
     public static Pricing Create(Money pricePerSlot) => new(pricePerSlot, 1);
 
-    public static Pricing Rehydrate(Money pricePerSlot, int pricingVersion)
+    public static ErrorOr<Pricing> Rehydrate(Money pricePerSlot, int pricingVersion)
     {
         if (pricingVersion < 1)
         {
-            throw new ArgumentException("Pricing version must be at least 1.", nameof(pricingVersion));
+            return Errors.Dinner.Invalid("Pricing version", "Pricing version must be at least 1.");
         }
 
         return new Pricing(pricePerSlot, pricingVersion);
     }
 
-    public Pricing ChangePrice(Money newPrice)
+    public ErrorOr<Pricing> ChangePrice(Money newPrice)
     {
-        EnsureSameCurrency(newPrice);
+        var currency = EnsureSameCurrency(newPrice);
+        if (currency.IsError)
+        {
+            return currency.Errors;
+        }
+
         return PricePerSlot == newPrice ? this : new Pricing(newPrice, PricingVersion + 1);
     }
 
-    private void EnsureSameCurrency(Money other)
+    private ErrorOr<Success> EnsureSameCurrency(Money other)
     {
         if (!string.Equals(PricePerSlot.Currency, other.Currency, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("PRICE_CURRENCY_CHANGED: a dinner has one currency.");
+            return Errors.Dinner.PriceCurrencyChanged;
         }
+
+        return Result.Success;
     }
 
     public override IEnumerable<object> GetEqualityComponents()

@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -26,16 +28,16 @@ public sealed class PublicArea : ValueObject
         RadiusMeters = radiusMeters;
     }
 
-    public static PublicArea Create(string locality, GeoPoint approximatePoint, int radiusMeters)
+    public static ErrorOr<PublicArea> Create(string locality, GeoPoint approximatePoint, int radiusMeters)
     {
         if (string.IsNullOrWhiteSpace(locality))
         {
-            throw new ArgumentException("Locality is required.", nameof(locality));
+            return Errors.Dinner.Required("Locality");
         }
 
         if (radiusMeters is < 100 or > 2000)
         {
-            throw new ArgumentException("Radius must be between 100 and 2000 metres.", nameof(radiusMeters));
+            return Errors.Dinner.Invalid("Radius", "Radius must be between 100 and 2000 metres.");
         }
 
         return new PublicArea(locality.Trim(), approximatePoint, radiusMeters);

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -11,6 +13,10 @@ public sealed class Capacity : ValueObject
     public int MinSlotsPerBooking { get; }
     public int MaxSlotsPerBooking { get; }
 
+    private Capacity()
+    {
+    }
+
     private Capacity(int totalSlots, int minSlotsPerBooking, int maxSlotsPerBooking)
     {
         TotalSlots = totalSlots;
@@ -18,30 +24,30 @@ public sealed class Capacity : ValueObject
         MaxSlotsPerBooking = maxSlotsPerBooking;
     }
 
-    public static Capacity Create(int totalSlots, int minSlotsPerBooking, int maxSlotsPerBooking)
+    public static ErrorOr<Capacity> Create(int totalSlots, int minSlotsPerBooking, int maxSlotsPerBooking)
     {
         if (totalSlots < 1 || totalSlots > MaxTotalSlots)
         {
-            throw new ArgumentException($"Total slots must be between 1 and {MaxTotalSlots}.", nameof(totalSlots));
+            return Errors.Dinner.Invalid("Total slots", $"Total slots must be between 1 and {MaxTotalSlots}.");
         }
 
         if (minSlotsPerBooking < 1)
         {
-            throw new ArgumentException("Minimum slots per booking must be at least 1.", nameof(minSlotsPerBooking));
+            return Errors.Dinner.Invalid("Minimum slots per booking", "Minimum slots per booking must be at least 1.");
         }
 
         if (maxSlotsPerBooking < minSlotsPerBooking || maxSlotsPerBooking > totalSlots)
         {
-            throw new ArgumentException(
-                "Max slots per booking must be between minSlotsPerBooking and totalSlots.",
-                nameof(maxSlotsPerBooking));
+            return Errors.Dinner.Invalid(
+                "Maximum slots per booking",
+                "Max slots per booking must be between minSlotsPerBooking and totalSlots.");
         }
 
         return new Capacity(totalSlots, minSlotsPerBooking, maxSlotsPerBooking);
     }
 
     /// <summary>I-DIN-6: used when editing an already-published dinner.</summary>
-    public Capacity WithTotalSlots(int totalSlots) =>
+    public ErrorOr<Capacity> WithTotalSlots(int totalSlots) =>
         Create(totalSlots, MinSlotsPerBooking, Math.Min(MaxSlotsPerBooking, totalSlots));
 
     public override IEnumerable<object> GetEqualityComponents()

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -25,7 +27,7 @@ public sealed class DinnerSchedule : ValueObject
         BookingClosesAtUtc = bookingClosesAtUtc;
     }
 
-    public static DinnerSchedule Create(
+    public static ErrorOr<DinnerSchedule> Create(
         DateTime startAtUtc,
         DateTime endAtUtc,
         string timeZone,
@@ -33,17 +35,17 @@ public sealed class DinnerSchedule : ValueObject
     {
         if (startAtUtc >= endAtUtc)
         {
-            throw new ArgumentException("startAt must be before endAt.", nameof(startAtUtc));
+            return Errors.Dinner.Invalid("startAt", "startAt must be before endAt.");
         }
 
         if (bookingClosesAtUtc > startAtUtc)
         {
-            throw new ArgumentException("bookingClosesAt cannot be after startAt.", nameof(bookingClosesAtUtc));
+            return Errors.Dinner.Invalid("bookingClosesAt", "bookingClosesAt cannot be after startAt.");
         }
 
         if (string.IsNullOrWhiteSpace(timeZone))
         {
-            throw new ArgumentException("IANA time zone is required.", nameof(timeZone));
+            return Errors.Dinner.Required("IANA time zone");
         }
 
         return new DinnerSchedule(

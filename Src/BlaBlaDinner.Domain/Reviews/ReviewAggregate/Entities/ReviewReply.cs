@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewAggregate.Entities;
 
@@ -20,13 +22,17 @@ public sealed class ReviewReply : Entity<Guid>
         RepliedAtUtc = repliedAtUtc;
     }
 
-    public static ReviewReply Create(Guid authorId, string body, DateTime repliedAtUtc)
+    public static ErrorOr<ReviewReply> Create(Guid authorId, string body, DateTime repliedAtUtc)
     {
         if (string.IsNullOrWhiteSpace(body) || body.Trim().Length > MaxBodyLength)
         {
-            throw new ArgumentException($"Reply body must be 1..{MaxBodyLength} characters.", nameof(body));
+            return Errors.Review.Invalid(
+                "Reply body", $"Reply body must be 1..{MaxBodyLength} characters.");
         }
 
         return new ReviewReply(Guid.CreateVersion7(), authorId, body.Trim(), repliedAtUtc);
     }
+
+    public static ReviewReply Rehydrate(Guid id, Guid authorId, string body, DateTime repliedAtUtc) =>
+        new(id, authorId, body, repliedAtUtc);
 }

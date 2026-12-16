@@ -1,29 +1,25 @@
 namespace BlaBlaDinner.Contracts.Menus;
 
-public record MenuResponse
-(
+public record MenuResponse(
     string Id,
     string Name,
     string Description,
-    float? AverageRating,
+    string Cuisine,
+    string Status,
     List<MenuSectionResponse> Items,
     string HostId,
-    List<string> DinnerIds,
-    List<string> MenuReviewIds,
     DateTime CreatedDateTime,
     DateTime UpdatedDateTime
 );
 
-public record MenuSectionResponse
-(
+public record MenuSectionResponse(
     string Id,
     string Name,
     string Description,
     List<MenuItemResponse> Items
 );
 
-public record MenuItemResponse
-(
+public record MenuItemResponse(
     string Id,
     string Name,
     string Description

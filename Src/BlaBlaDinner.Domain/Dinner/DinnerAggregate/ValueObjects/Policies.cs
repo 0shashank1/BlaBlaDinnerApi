@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Enums;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -20,14 +22,14 @@ public sealed class BookingPolicy : ValueObject
         ApprovalTimeoutHours = approvalTimeoutHours;
     }
 
-    public static BookingPolicy Create(BookingMode mode, int? approvalTimeoutHours = null)
+    public static ErrorOr<BookingPolicy> Create(BookingMode mode, int? approvalTimeoutHours = null)
     {
         var hours = approvalTimeoutHours ?? DefaultApprovalTimeoutHours;
         if (hours < 1 || hours > MaxApprovalTimeoutHours)
         {
-            throw new ArgumentException(
-                $"Approval timeout must be between 1 and {MaxApprovalTimeoutHours} hours.",
-                nameof(approvalTimeoutHours));
+            return Errors.Dinner.Invalid(
+                "Approval timeout",
+                $"Approval timeout must be between 1 and {MaxApprovalTimeoutHours} hours.");
         }
 
         return new BookingPolicy(mode, hours);
@@ -52,13 +54,15 @@ public sealed class CancellationPolicy : ValueObject
         FreeCancellationHoursBeforeStart = freeCancellationHoursBeforeStart;
     }
 
-    public static CancellationPolicy Create(CancellationPolicyType type, int freeCancellationHoursBeforeStart)
+    public static ErrorOr<CancellationPolicy> Create(
+        CancellationPolicyType type,
+        int freeCancellationHoursBeforeStart)
     {
         if (freeCancellationHoursBeforeStart < 0)
         {
-            throw new ArgumentException(
-                "Free cancellation hours cannot be negative.",
-                nameof(freeCancellationHoursBeforeStart));
+            return Errors.Dinner.Invalid(
+                "Free cancellation hours",
+                "Free cancellation hours cannot be negative.");
         }
 
         return new CancellationPolicy(type, freeCancellationHoursBeforeStart);

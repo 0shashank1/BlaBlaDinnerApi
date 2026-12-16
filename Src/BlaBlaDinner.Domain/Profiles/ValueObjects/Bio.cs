@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.ValueObjects;
 
@@ -14,17 +16,22 @@ public sealed class Bio : ValueObject
         Value = value;
     }
 
-    public static Bio Create(string? bio)
+    public static Bio Empty => new(string.Empty);
+
+    public static ErrorOr<Bio> Create(string? bio)
     {
         var value = (bio ?? string.Empty).Trim();
 
         if (value.Length > MaxLength)
         {
-            throw new ArgumentException($"Bio cannot exceed {MaxLength} characters.", nameof(bio));
+            return Errors.Profile.Invalid("Bio", $"Bio cannot exceed {MaxLength} characters.");
         }
 
         return new Bio(value);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static Bio Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

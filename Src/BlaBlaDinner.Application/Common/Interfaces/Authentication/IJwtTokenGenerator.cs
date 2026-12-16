@@ -1,8 +1,8 @@
-using BlaBlaDinner.Domain.UserAggregate;
+using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 
 namespace BlaBlaDinner.Application.Common.Interfaces.Authentication;
 
 public interface IJwtTokenGenerator
 {
-    string GenerateToken(User user);
+    string GenerateToken(UserAccount user);
 }

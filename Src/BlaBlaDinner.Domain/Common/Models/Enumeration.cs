@@ -1,3 +1,5 @@
+using System.Reflection;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Common.Models;
 
@@ -36,4 +38,32 @@ public abstract class Enumeration
         Enumeration? left,
         Enumeration? right) =>
         !Equals(left, right);
+
+    /// <summary>
+    /// Looks up a smart enum by its persisted name. Returns an error instead of throwing when
+    /// the stored value is not part of the domain vocabulary.
+    /// </summary>
+    public static ErrorOr<T> FromName<T>(string name) where T : Enumeration
+    {
+        var value = typeof(T)
+            .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .Select(field => field.GetValue(null))
+            .OfType<T>()
+            .FirstOrDefault(candidate => candidate.Name == name);
+
+        return value is null
+            ? Error.Validation("Common.UnknownEnumeration", $"Unknown {typeof(T).Name} '{name}'.")
+            : value;
+    }
+
+    /// <summary>
+    /// Trusted smart-enum construction for repository materialisation. Persisted values are
+    /// written by the domain, so malformed rows are not expected; malformed names produce a
+    /// default instance rather than an exception during materialisation.
+    /// </summary>
+    public static T Rehydrate<T>(string name) where T : Enumeration
+    {
+        var result = FromName<T>(name);
+        return result.IsError ? default! : result.Value;
+    }
 }

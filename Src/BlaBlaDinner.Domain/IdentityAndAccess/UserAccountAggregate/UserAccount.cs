@@ -1,8 +1,10 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Entities;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Enums;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Events;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 
@@ -60,7 +62,7 @@ public sealed class UserAccount : AggregateRoot<UserId>
     /// I-IAM-1/2: e-mail uniqueness is enforced by a domain service + unique index in the
     /// application layer. A newly registered account is ACTIVE with the GUEST role (I-IAM-2).
     /// </summary>
-    public static UserAccount Register(EmailAddress email, PasswordHash passwordHash, DateTime utcNow)
+    public static ErrorOr<UserAccount> Register(EmailAddress email, PasswordHash passwordHash, DateTime utcNow)
     {
         var account = new UserAccount(
             UserId.CreateUnique(),
@@ -100,14 +102,19 @@ public sealed class UserAccount : AggregateRoot<UserId>
     /// <summary>
     /// Credential check. The application verifies the password with a PasswordHasher port and
     /// passes the result here. Enforces I-IAM-3 (suspended) and I-IAM-4 (lockout after 5 failures).
+    /// Returns true on success, false on a bad password (which still raises the failure events).
     /// </summary>
-    public void Authenticate(bool passwordMatches, DateTime utcNow)
+    public ErrorOr<bool> Authenticate(bool passwordMatches, DateTime utcNow)
     {
-        EnsureActive();
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
 
         if (Security.IsLocked(utcNow))
         {
-            throw new InvalidOperationException("Account is temporarily locked after repeated failed logins.");
+            return Errors.IdentityAndAccess.AccountLocked;
         }
 
         if (!passwordMatches)
@@ -122,43 +129,53 @@ public sealed class UserAccount : AggregateRoot<UserId>
                 Raise(new UserLockedOut(Id.Value, Security.LockedUntil.Value, utcNow));
             }
 
-            return;
+            return false;
         }
 
         Security = Security.RecordSuccess();
         Raise(new UserLoggedIn(Id.Value, utcNow));
+        return true;
     }
 
     /// <summary>I-IAM-2: adds HOST to the role set. Idempotent when the role already exists.</summary>
-    public void GrantHostRole(DateTime utcNow)
+    public ErrorOr<Success> GrantHostRole(DateTime utcNow)
     {
-        EnsureActive();
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
 
         if (_roles.Contains(Role.Host))
         {
-            return;
+            return Result.Success;
         }
 
         _roles.Add(Role.Host);
         BumpVersion(utcNow);
         Raise(new HostRoleGranted(Id.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// US-IDN-05: requires the current password, updates the hash and revokes every session.
     /// </summary>
-    public void ChangePassword(PasswordHash currentPasswordHash, PasswordHash newPasswordHash, DateTime utcNow)
+    public ErrorOr<Success> ChangePassword(PasswordHash currentPasswordHash, PasswordHash newPasswordHash, DateTime utcNow)
     {
-        EnsureActive();
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
 
         if (currentPasswordHash != PasswordHash)
         {
-            throw new InvalidOperationException("Current password is incorrect.");
+            return Errors.IdentityAndAccess.CurrentPasswordIncorrect;
         }
 
         if (currentPasswordHash == newPasswordHash)
         {
-            throw new InvalidOperationException("New password must be different from the current password.");
+            return Errors.IdentityAndAccess.NewPasswordUnchanged;
         }
 
         PasswordHash = newPasswordHash;
@@ -166,16 +183,21 @@ public sealed class UserAccount : AggregateRoot<UserId>
         RevokeAllSessionsCore(utcNow, "PasswordChanged");
         BumpVersion(utcNow);
         Raise(new PasswordChanged(Id.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>I-IAM-5: at most 10 active sessions; the oldest are revoked first.</summary>
-    public Session StartSession(string refreshTokenHash, string device, DateTime utcNow)
+    public ErrorOr<Session> StartSession(string refreshTokenHash, string device, DateTime utcNow)
     {
-        EnsureActive();
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
 
         if (string.IsNullOrWhiteSpace(refreshTokenHash))
         {
-            throw new ArgumentException("Refresh token hash is required.", nameof(refreshTokenHash));
+            return Errors.IdentityAndAccess.Required("Refresh token hash");
         }
 
         var activeSessions = _sessions
@@ -203,12 +225,19 @@ public sealed class UserAccount : AggregateRoot<UserId>
     /// <summary>
     /// I-IAM-6: a rotated token cannot be reused. Reuse revokes the whole session family.
     /// </summary>
-    public void RotateSession(SessionId sessionId, string newRefreshTokenHash, DateTime utcNow)
+    public ErrorOr<Success> RotateSession(SessionId sessionId, string newRefreshTokenHash, DateTime utcNow)
     {
-        EnsureActive();
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
 
-        var session = _sessions.SingleOrDefault(candidate => candidate.Id == sessionId)
-            ?? throw new InvalidOperationException("Session does not belong to this account.");
+        var session = _sessions.SingleOrDefault(candidate => candidate.Id == sessionId);
+        if (session is null)
+        {
+            return Errors.IdentityAndAccess.SessionNotFound;
+        }
 
         if (!session.IsActive(utcNow))
         {
@@ -219,22 +248,32 @@ public sealed class UserAccount : AggregateRoot<UserId>
             }
 
             BumpVersion(utcNow);
-            return;
+            return Result.Success;
         }
 
-        session.Rotate(newRefreshTokenHash, utcNow);
+        var rotated = session.Rotate(newRefreshTokenHash, utcNow);
+        if (rotated.IsError)
+        {
+            return rotated.Errors;
+        }
+
         BumpVersion(utcNow);
         Raise(new SessionRotated(Id.Value, session.Id.Value, utcNow));
+        return Result.Success;
     }
 
-    public void RevokeSession(SessionId sessionId, DateTime utcNow)
+    public ErrorOr<Success> RevokeSession(SessionId sessionId, DateTime utcNow)
     {
-        var session = _sessions.SingleOrDefault(candidate => candidate.Id == sessionId)
-            ?? throw new InvalidOperationException("Session does not belong to this account.");
+        var session = _sessions.SingleOrDefault(candidate => candidate.Id == sessionId);
+        if (session is null)
+        {
+            return Errors.IdentityAndAccess.SessionNotFound;
+        }
 
         session.Revoke(utcNow);
         BumpVersion(utcNow);
         Raise(new SessionRevoked(Id.Value, session.Id.Value, "UserLogout", utcNow));
+        return Result.Success;
     }
 
     public void RevokeAllSessions(DateTime utcNow)
@@ -278,12 +317,14 @@ public sealed class UserAccount : AggregateRoot<UserId>
         return events;
     }
 
-    private void EnsureActive()
+    private ErrorOr<Success> EnsureActive()
     {
         if (Status == AccountStatus.Suspended)
         {
-            throw new InvalidOperationException("Suspended accounts cannot authenticate or start sessions.");
+            return Errors.IdentityAndAccess.Suspended;
         }
+
+        return Result.Success;
     }
 
     private void RevokeAllSessionsCore(DateTime utcNow, string reason)

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -9,9 +11,13 @@ public sealed class DinnerId : ValueObject
     private DinnerId(Guid value) => Value = value;
 
     public static DinnerId CreateUnique() => new(Guid.CreateVersion7());
-    public static DinnerId Create(Guid value) => value == Guid.Empty
-        ? throw new ArgumentException("Dinner id cannot be empty.", nameof(value))
+
+    public static ErrorOr<DinnerId> Create(Guid value) => value == Guid.Empty
+        ? Errors.Dinner.Invalid("Dinner id", "Id cannot be empty.")
         : new DinnerId(value);
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static DinnerId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents() { yield return Value; }
     public override string ToString() => Value.ToString();
@@ -24,9 +30,13 @@ public sealed class AllocationId : ValueObject
     private AllocationId(Guid value) => Value = value;
 
     public static AllocationId CreateUnique() => new(Guid.CreateVersion7());
-    public static AllocationId Create(Guid value) => value == Guid.Empty
-        ? throw new ArgumentException("Allocation id cannot be empty.", nameof(value))
+
+    public static ErrorOr<AllocationId> Create(Guid value) => value == Guid.Empty
+        ? Errors.Dinner.Invalid("Allocation id", "Id cannot be empty.")
         : new AllocationId(value);
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static AllocationId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents() { yield return Value; }
     public override string ToString() => Value.ToString();
@@ -38,9 +48,12 @@ public sealed class HostId : ValueObject
     public Guid Value { get; }
     private HostId(Guid value) => Value = value;
 
-    public static HostId Create(Guid userId) => userId == Guid.Empty
-        ? throw new ArgumentException("Host id cannot be empty.", nameof(userId))
+    public static ErrorOr<HostId> Create(Guid userId) => userId == Guid.Empty
+        ? Errors.Dinner.Invalid("Host id", "Id cannot be empty.")
         : new HostId(userId);
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static HostId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents() { yield return Value; }
     public override string ToString() => Value.ToString();
@@ -52,9 +65,12 @@ public sealed class BookingId : ValueObject
     public Guid Value { get; }
     private BookingId(Guid value) => Value = value;
 
-    public static BookingId Create(Guid value) => value == Guid.Empty
-        ? throw new ArgumentException("Booking id cannot be empty.", nameof(value))
+    public static ErrorOr<BookingId> Create(Guid value) => value == Guid.Empty
+        ? Errors.Dinner.Invalid("Booking id", "Id cannot be empty.")
         : new BookingId(value);
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static BookingId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents() { yield return Value; }
     public override string ToString() => Value.ToString();
@@ -66,9 +82,12 @@ public sealed class GuestId : ValueObject
     public Guid Value { get; }
     private GuestId(Guid value) => Value = value;
 
-    public static GuestId Create(Guid userId) => userId == Guid.Empty
-        ? throw new ArgumentException("Guest id cannot be empty.", nameof(userId))
+    public static ErrorOr<GuestId> Create(Guid userId) => userId == Guid.Empty
+        ? Errors.Dinner.Invalid("Guest id", "Id cannot be empty.")
         : new GuestId(userId);
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static GuestId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents() { yield return Value; }
     public override string ToString() => Value.ToString();

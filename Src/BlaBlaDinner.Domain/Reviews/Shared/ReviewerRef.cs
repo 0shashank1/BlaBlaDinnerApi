@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.Shared;
 
@@ -14,15 +16,11 @@ public sealed class ReviewerRef : ValueObject
         Role = role;
     }
 
-    public static ReviewerRef Create(Guid userId, ReviewerRole role)
-    {
-        if (userId == Guid.Empty)
-        {
-            throw new ArgumentException("Reviewer id cannot be empty.", nameof(userId));
-        }
+    public static ErrorOr<ReviewerRef> Create(Guid userId, ReviewerRole role) => userId == Guid.Empty
+        ? Errors.Review.Invalid("Reviewer id", "Reviewer id cannot be empty.")
+        : new ReviewerRef(userId, role);
 
-        return new ReviewerRef(userId, role);
-    }
+    public static ReviewerRef Rehydrate(Guid userId, ReviewerRole role) => new(userId, role);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

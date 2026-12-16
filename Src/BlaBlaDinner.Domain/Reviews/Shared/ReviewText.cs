@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.Shared;
 
@@ -17,27 +19,31 @@ public sealed class ReviewText : ValueObject
         Body = body;
     }
 
-    public static ReviewText Create(string? title, string body)
+    public static ErrorOr<ReviewText> Create(string? title, string body)
     {
         if (string.IsNullOrWhiteSpace(body))
         {
-            throw new ArgumentException("Review body is required.", nameof(body));
+            return Errors.Review.Required("Review body");
         }
 
         var value = body.Trim();
         if (value.Length > MaxBodyLength)
         {
-            throw new ArgumentException($"Review body cannot exceed {MaxBodyLength} characters.", nameof(body));
+            return Errors.Review.Invalid(
+                "Review body", $"Review body cannot exceed {MaxBodyLength} characters.");
         }
 
         var titleValue = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
         if (titleValue is { Length: > MaxTitleLength })
         {
-            throw new ArgumentException($"Review title cannot exceed {MaxTitleLength} characters.", nameof(title));
+            return Errors.Review.Invalid(
+                "Review title", $"Review title cannot exceed {MaxTitleLength} characters.");
         }
 
         return new ReviewText(titleValue, value);
     }
+
+    public static ReviewText Rehydrate(string? title, string body) => new(title, body);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

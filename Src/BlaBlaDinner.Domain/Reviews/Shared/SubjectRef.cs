@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.Shared;
 
@@ -14,15 +16,11 @@ public sealed class SubjectRef : ValueObject
         Id = id;
     }
 
-    public static SubjectRef Create(SubjectType type, Guid id)
-    {
-        if (id == Guid.Empty)
-        {
-            throw new ArgumentException("Subject id cannot be empty.", nameof(id));
-        }
+    public static ErrorOr<SubjectRef> Create(SubjectType type, Guid id) => id == Guid.Empty
+        ? Errors.Review.Invalid("Subject id", "Subject id cannot be empty.")
+        : new SubjectRef(type, id);
 
-        return new SubjectRef(type, id);
-    }
+    public static SubjectRef Rehydrate(SubjectType type, Guid id) => new(type, id);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

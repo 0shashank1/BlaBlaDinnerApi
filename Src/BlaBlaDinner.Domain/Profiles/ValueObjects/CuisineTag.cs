@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.ValueObjects;
 
@@ -16,15 +18,18 @@ public sealed class CuisineTag : ValueObject
         Value = value;
     }
 
-    public static CuisineTag Create(string value)
+    public static ErrorOr<CuisineTag> Create(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
-            throw new ArgumentException("Cuisine tag is required.", nameof(value));
+            return Errors.Profile.Required("Cuisine tag");
         }
 
         return new CuisineTag(value.Trim().ToUpperInvariant());
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static CuisineTag Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

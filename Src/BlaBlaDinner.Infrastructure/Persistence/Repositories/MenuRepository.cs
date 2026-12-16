@@ -1,5 +1,5 @@
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
-using BlaBlaDinner.Domain.MenuAggregate;
+using BlaBlaDinner.Domain.Menu.MenuAggregate;
 
 namespace BlaBlaDinner.Infrastructure.Persistence.Repositories;
 

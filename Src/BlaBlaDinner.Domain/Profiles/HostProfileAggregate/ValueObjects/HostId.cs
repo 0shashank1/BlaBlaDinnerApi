@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
 
@@ -15,15 +17,18 @@ public sealed class HostId : ValueObject
         Value = value;
     }
 
-    public static HostId Create(Guid userId)
+    public static ErrorOr<HostId> Create(Guid userId)
     {
         if (userId == Guid.Empty)
         {
-            throw new ArgumentException("User id cannot be empty.", nameof(userId));
+            return Errors.Profile.Invalid("User id", "Id cannot be empty.");
         }
 
         return new HostId(userId);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static HostId Rehydrate(Guid value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

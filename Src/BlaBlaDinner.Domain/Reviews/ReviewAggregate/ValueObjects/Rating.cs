@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewAggregate.ValueObjects;
 
@@ -15,7 +17,7 @@ public sealed class Rating : ValueObject
         Criteria = criteria.ToList().AsReadOnly();
     }
 
-    public static Rating Create(
+    public static ErrorOr<Rating> Create(
         SubjectType subjectType,
         RatingScore overall,
         IEnumerable<CriterionScore> criteria)
@@ -25,17 +27,20 @@ public sealed class Rating : ValueObject
         // I-REV-5: criteria must be valid for the reviewed subject type, and unique.
         if (scores.Select(score => score.Criterion).Distinct().Count() != scores.Count)
         {
-            throw new ArgumentException("A criterion can appear at most once in a review.", nameof(criteria));
+            return Errors.Review.DuplicateCriterion;
         }
 
         if (scores.Any(score => !score.Criterion.IsAllowedFor(subjectType)))
         {
-            throw new ArgumentException(
-                $"Criterion is not allowed for {subjectType.Name} reviews.", nameof(criteria));
+            return Errors.Review.Invalid(
+                "Criterion", $"Criterion is not allowed for {subjectType.Name} reviews.");
         }
 
         return new Rating(overall, scores);
     }
+
+    public static Rating Rehydrate(RatingScore overall, IEnumerable<CriterionScore> criteria) =>
+        new(overall, criteria);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

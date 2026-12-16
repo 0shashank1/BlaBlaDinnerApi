@@ -1,9 +1,9 @@
-using BlaBlaDinner.Domain.UserAggregate;
+using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 
 namespace BlaBlaDinner.Application.Authentication.Common;
 
 public record AuthenticationResult
 (
-    User User,
+    UserAccount User,
     string Token
 );

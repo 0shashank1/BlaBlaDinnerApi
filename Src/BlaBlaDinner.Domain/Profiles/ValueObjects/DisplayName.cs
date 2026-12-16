@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.ValueObjects;
 
@@ -15,24 +17,27 @@ public sealed class DisplayName : ValueObject
         Value = value;
     }
 
-    public static DisplayName Create(string displayName)
+    public static ErrorOr<DisplayName> Create(string displayName)
     {
         if (string.IsNullOrWhiteSpace(displayName))
         {
-            throw new ArgumentException("Display name is required.", nameof(displayName));
+            return Errors.Profile.Required("Display name");
         }
 
         var value = displayName.Trim();
 
         if (value.Length < MinLength || value.Length > MaxLength)
         {
-            throw new ArgumentException(
-                $"Display name must be between {MinLength} and {MaxLength} characters.",
-                nameof(displayName));
+            return Errors.Profile.Invalid(
+                "Display name",
+                $"Display name must be between {MinLength} and {MaxLength} characters.");
         }
 
         return new DisplayName(value);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static DisplayName Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 
@@ -25,6 +27,29 @@ public sealed record MenuSectionSnapshot(
 /// </summary>
 public sealed class MenuSnapshot : ValueObject
 {
+    private MenuSnapshot()
+    {
+        Title = default!;
+        Cuisine = default!;
+        Sections = default!;
+    }
+
+    private MenuSnapshot(
+        string title,
+        string cuisine,
+        Guid sourceMenuId,
+        int sourceVersion,
+        DateTime capturedAtUtc,
+        IEnumerable<MenuSectionSnapshot> sections)
+    {
+        Title = title;
+        Cuisine = cuisine;
+        SourceMenuId = sourceMenuId;
+        SourceVersion = sourceVersion;
+        CapturedAtUtc = capturedAtUtc;
+        Sections = sections.ToList().AsReadOnly();
+    }
+
     public string Title { get; }
     public string Cuisine { get; }
     public Guid SourceMenuId { get; }
@@ -32,7 +57,7 @@ public sealed class MenuSnapshot : ValueObject
     public DateTime CapturedAtUtc { get; }
     public IReadOnlyList<MenuSectionSnapshot> Sections { get; }
 
-    public MenuSnapshot(
+    public static ErrorOr<MenuSnapshot> Create(
         string title,
         string cuisine,
         Guid sourceMenuId,
@@ -42,30 +67,31 @@ public sealed class MenuSnapshot : ValueObject
     {
         if (string.IsNullOrWhiteSpace(title))
         {
-            throw new ArgumentException("Snapshot title is required.", nameof(title));
+            return Errors.Dinner.Required("Snapshot title");
         }
 
         if (string.IsNullOrWhiteSpace(cuisine))
         {
-            throw new ArgumentException("Snapshot cuisine is required.", nameof(cuisine));
+            return Errors.Dinner.Required("Snapshot cuisine");
         }
 
         if (sourceMenuId == Guid.Empty)
         {
-            throw new ArgumentException("Source menu id cannot be empty.", nameof(sourceMenuId));
+            return Errors.Dinner.Invalid("Source menu id", "Source menu id cannot be empty.");
         }
 
         if (sourceVersion < 1)
         {
-            throw new ArgumentException("Source version must be at least 1.", nameof(sourceVersion));
+            return Errors.Dinner.Invalid("Source version", "Source version must be at least 1.");
         }
 
-        Title = title.Trim();
-        Cuisine = cuisine.Trim();
-        SourceMenuId = sourceMenuId;
-        SourceVersion = sourceVersion;
-        CapturedAtUtc = capturedAtUtc;
-        Sections = sections.ToList().AsReadOnly();
+        return new MenuSnapshot(
+            title.Trim(),
+            cuisine.Trim(),
+            sourceMenuId,
+            sourceVersion,
+            capturedAtUtc,
+            sections);
     }
 
     public override IEnumerable<object> GetEqualityComponents()

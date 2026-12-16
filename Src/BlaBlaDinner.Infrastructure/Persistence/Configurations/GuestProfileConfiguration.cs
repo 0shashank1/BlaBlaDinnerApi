@@ -1,6 +1,7 @@
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Profiles.ValueObjects;
+using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -22,7 +23,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
         builder.HasKey(profile => profile.Id);
         builder.Property(profile => profile.Id)
             .ValueGeneratedNever()
-            .HasConversion(id => id.Value, value => GuestId.Create(value));
+            .HasConversion(id => id.Value, value => GuestId.Rehydrate(value));
 
         // guestId == userId (I-PRF-G1): one profile per account.
         builder.Property(profile => profile.UserId)
@@ -40,13 +41,13 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .HasColumnName("DisplayName")
             .HasMaxLength(DisplayName.MaxLength)
             .IsRequired()
-            .HasConversion(name => name.Value, value => DisplayName.Create(value));
+            .HasConversion(name => name.Value, value => DisplayName.Rehydrate(value));
 
         builder.Property(profile => profile.Bio)
             .HasColumnName("Bio")
             .HasMaxLength(Bio.MaxLength)
             .IsRequired()
-            .HasConversion(bio => bio.Value, value => Bio.Create(value));
+            .HasConversion(bio => bio.Value, value => Bio.Rehydrate(value));
 
         // PhotoUrl wraps a nullable string: convertsNulls keeps null as "no photo" instead of
         // materialising a null VO reference, which the aggregate never allows.
@@ -109,7 +110,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .IsRequired()
             .HasConversion(
                 status => status.Name,
-                name => ParseProfileStatus(name));
+                name => Enumeration.Rehydrate<ProfileStatus>(name));
 
         builder.Property(profile => profile.DietaryPreferences)
             .HasColumnName("DietaryPreferences")
@@ -118,7 +119,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Name).ToArray(),
-                names => names.Select(ParseDietaryTag).ToArray());
+                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray());
 
         builder.Property(profile => profile.Allergies)
             .HasColumnName("Allergies")
@@ -127,7 +128,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 allergens => allergens.Select(allergen => allergen.Name).ToArray(),
-                names => names.Select(ParseAllergen).ToArray());
+                names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToArray());
 
         // Optimistic concurrency for SaveAsync(profile, expectedVersion).
         builder.Property(profile => profile.Version)
@@ -149,39 +150,8 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
         builder.Ignore(profile => profile.DomainEvents);
     }
 
-    private static ProfileStatus ParseProfileStatus(string name) => name switch
-    {
-        "ACTIVE" => ProfileStatus.Active,
-        _ => throw new InvalidOperationException($"Unknown profile status '{name}'.")
-    };
 
-    private static DietaryTag ParseDietaryTag(string name) => name switch
-    {
-        "VEGETARIAN" => DietaryTag.Vegetarian,
-        "VEGAN" => DietaryTag.Vegan,
-        "NON_VEGETARIAN" => DietaryTag.NonVegetarian,
-        "HALAL" => DietaryTag.Halal,
-        "JAIN" => DietaryTag.Jain,
-        "GLUTEN_FREE" => DietaryTag.GlutenFree,
-        "DAIRY_FREE" => DietaryTag.DairyFree,
-        "NUT_FREE" => DietaryTag.NutFree,
-        _ => throw new InvalidOperationException($"Unknown dietary tag '{name}'.")
-    };
 
-    private static Allergen ParseAllergen(string name) => name switch
-    {
-        "GLUTEN" => Allergen.Gluten,
-        "DAIRY" => Allergen.Dairy,
-        "NUTS" => Allergen.Nuts,
-        "PEANUTS" => Allergen.Peanuts,
-        "EGGS" => Allergen.Eggs,
-        "SOY" => Allergen.Soy,
-        "FISH" => Allergen.Fish,
-        "SHELLFISH" => Allergen.Shellfish,
-        "SESAME" => Allergen.Sesame,
-        "MUSTARD" => Allergen.Mustard,
-        _ => throw new InvalidOperationException($"Unknown allergen '{name}'.")
-    };
 }
 
 /// <summary>
@@ -210,7 +180,7 @@ public sealed class GuestProfileReliabilityInboxConfiguration
         builder.Property(entry => entry.GuestId)
             .HasColumnName("GuestId")
             .IsRequired()
-            .HasConversion(id => id.Value, value => GuestId.Create(value));
+            .HasConversion(id => id.Value, value => GuestId.Rehydrate(value));
         builder.Property(entry => entry.BookingId)
             .HasColumnName("BookingId")
             .IsRequired();

@@ -2,6 +2,7 @@ using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Entities;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Enums;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -22,7 +23,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
         builder.HasKey(account => account.Id);
         builder.Property(account => account.Id)
             .ValueGeneratedNever()
-            .HasConversion(id => id.Value, value => UserId.Create(value));
+            .HasConversion(id => id.Value, value => UserId.Rehydrate(value));
 
         // EmailAddress.Create normalises to lower case, so a plain unique index is already
         // case-insensitive (I-IAM-1).
@@ -30,7 +31,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .HasColumnName("Email")
             .HasMaxLength(EmailAddress.MaxLength)
             .IsRequired()
-            .HasConversion(email => email.Value, value => EmailAddress.Create(value));
+            .HasConversion(email => email.Value, value => EmailAddress.Rehydrate(value));
 
         builder.HasIndex(account => account.Email)
             .HasDatabaseName("UX_UserAccounts_Email")
@@ -40,7 +41,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .HasColumnName("PasswordHash")
             .HasMaxLength(500)
             .IsRequired()
-            .HasConversion(hash => hash.Value, value => PasswordHash.Create(value));
+            .HasConversion(hash => hash.Value, value => PasswordHash.Rehydrate(value));
 
         // Smart enums are persisted by their UPPER_SNAKE_CASE Name, never by an int id.
         builder.Property(account => account.Status)
@@ -49,7 +50,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .IsRequired()
             .HasConversion(
                 status => status.Name,
-                name => ParseAccountStatus(name));
+                name => Enumeration.Rehydrate<AccountStatus>(name));
 
         // Roles is a set of smart enums, stored as an array of names. EF cannot construct Role
         // from an owned-entity row (no public factory), so the conversion keeps the domain
@@ -59,7 +60,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .IsRequired()
             .HasConversion(
                 roles => roles.Select(role => role.Name).ToArray(),
-                names => names.Select(ParseRole).ToArray());
+                names => names.Select(name => Enumeration.Rehydrate<Role>(name)).ToArray());
 
         builder.OwnsOne(account => account.Security, security =>
         {
@@ -94,7 +95,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
 
             sessions.Property(session => session.Id)
                 .ValueGeneratedNever()
-                .HasConversion(id => id.Value, value => SessionId.Create(value));
+                .HasConversion(id => id.Value, value => SessionId.Rehydrate(value));
 
             sessions.Property(session => session.RefreshTokenHash)
                 .HasColumnName("RefreshTokenHash")
@@ -123,18 +124,5 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
         builder.Ignore(account => account.DomainEvents);
     }
 
-    private static AccountStatus ParseAccountStatus(string name) => name switch
-    {
-        "ACTIVE" => AccountStatus.Active,
-        "SUSPENDED" => AccountStatus.Suspended,
-        _ => throw new InvalidOperationException($"Unknown account status '{name}'.")
-    };
 
-    private static Role ParseRole(string name) => name switch
-    {
-        "GUEST" => Role.Guest,
-        "HOST" => Role.Host,
-        "ADMIN" => Role.Admin,
-        _ => throw new InvalidOperationException($"Unknown role '{name}'.")
-    };
 }

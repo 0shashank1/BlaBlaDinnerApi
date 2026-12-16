@@ -1,8 +1,10 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Reviews.Events;
 using BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate.Events;
 using BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate;
 
@@ -51,8 +53,16 @@ public sealed class RatingSummary : AggregateRoot<SummaryId>
     public IReadOnlyCollection<string> ProcessedReviewKeys => _processedReviewKeys;
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
-    public static RatingSummary Create(SubjectRef subject, DateTime utcNow) =>
-        new(SummaryId.Create(subject.Type, subject.Id), Distribution.Empty, [], version: 1, utcNow);
+    public static ErrorOr<RatingSummary> Create(SubjectRef subject, DateTime utcNow)
+    {
+        var id = SummaryId.Create(subject.Type, subject.Id);
+        if (id.IsError)
+        {
+            return id.Errors;
+        }
+
+        return new RatingSummary(id.Value, Distribution.Empty, [], version: 1, utcNow);
+    }
 
     /// <summary>Reconstitutes state for a repository. Raises no events.</summary>
     public static RatingSummary Rehydrate(
@@ -64,44 +74,79 @@ public sealed class RatingSummary : AggregateRoot<SummaryId>
         new(id, distribution, processedReviewKeys, version, updatedAtUtc);
 
     /// <summary>ReviewSubmitted / ReviewRestored.</summary>
-    public void Add(Guid reviewId, int reviewVersion, int score, DateTime utcNow)
+    public ErrorOr<Success> Add(Guid reviewId, int reviewVersion, int score, DateTime utcNow)
     {
-        if (!TryBegin(reviewId, reviewVersion))
+        var begin = TryBegin(reviewId, reviewVersion);
+        if (begin.IsError)
         {
-            return;
+            return begin.Errors;
         }
 
-        Distribution = Distribution.Add(score);
+        if (!begin.Value)
+        {
+            return Result.Success;
+        }
+
+        var distribution = Distribution.Add(score);
+        if (distribution.IsError)
+        {
+            return distribution.Errors;
+        }
+
+        Distribution = distribution.Value;
         Commit(utcNow);
+        return Result.Success;
     }
 
     /// <summary>ReviewHidden.</summary>
-    public void Remove(Guid reviewId, int reviewVersion, int score, DateTime utcNow)
+    public ErrorOr<Success> Remove(Guid reviewId, int reviewVersion, int score, DateTime utcNow)
     {
-        if (!TryBegin(reviewId, reviewVersion))
+        var begin = TryBegin(reviewId, reviewVersion);
+        if (begin.IsError)
         {
-            return;
+            return begin.Errors;
         }
 
-        Distribution = Distribution.Remove(score);
+        if (!begin.Value)
+        {
+            return Result.Success;
+        }
+
+        var distribution = Distribution.Remove(score);
+        if (distribution.IsError)
+        {
+            return distribution.Errors;
+        }
+
+        Distribution = distribution.Value;
         Commit(utcNow);
+        return Result.Success;
     }
 
     /// <summary>ReviewEdited with a changed score. A no-op edit still records the inbox key.</summary>
-    public void Replace(Guid reviewId, int reviewVersion, int oldScore, int newScore, DateTime utcNow)
+    public ErrorOr<Success> Replace(
+        Guid reviewId, int reviewVersion, int oldScore, int newScore, DateTime utcNow)
     {
-        if (!TryBegin(reviewId, reviewVersion))
+        var begin = TryBegin(reviewId, reviewVersion);
+        if (begin.IsError)
         {
-            return;
+            return begin.Errors;
         }
 
-        if (oldScore == newScore)
+        if (!begin.Value || oldScore == newScore)
         {
-            return;
+            return Result.Success;
         }
 
-        Distribution = Distribution.Replace(oldScore, newScore);
+        var distribution = Distribution.Replace(oldScore, newScore);
+        if (distribution.IsError)
+        {
+            return distribution.Errors;
+        }
+
+        Distribution = distribution.Value;
         Commit(utcNow);
+        return Result.Success;
     }
 
     public IReadOnlyList<DomainEvent> PullDomainEvents()
@@ -111,16 +156,16 @@ public sealed class RatingSummary : AggregateRoot<SummaryId>
         return events;
     }
 
-    private bool TryBegin(Guid reviewId, int reviewVersion)
+    private ErrorOr<bool> TryBegin(Guid reviewId, int reviewVersion)
     {
         if (reviewId == Guid.Empty)
         {
-            throw new ArgumentException("Review id is required.", nameof(reviewId));
+            return Errors.Review.Invalid("Review id", "Review id is required.");
         }
 
         if (reviewVersion < 1)
         {
-            throw new ArgumentException("Review version must be at least 1.", nameof(reviewVersion));
+            return Errors.Review.Invalid("Review version", "Review version must be at least 1.");
         }
 
         return _processedReviewKeys.Add($"{reviewId}:{reviewVersion}");

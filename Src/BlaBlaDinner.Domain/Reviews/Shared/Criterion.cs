@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.Shared;
 
@@ -20,17 +22,28 @@ public sealed class Criterion : Enumeration
     public static readonly Criterion Respect = new(10, "RESPECT");
     public static readonly Criterion Punctuality = new(11, "PUNCTUALITY");
 
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<Criterion>> AllowedBySubject =
+        new Dictionary<string, IReadOnlyList<Criterion>>
+        {
+            [SubjectType.Dinner.Name] = [Food, Ambience, Value],
+            [SubjectType.Host.Name] = [Hospitality, Communication, Cleanliness],
+            [SubjectType.Menu.Name] = [Taste, Variety, Accuracy],
+            [SubjectType.Guest.Name] = [Respect, Punctuality, Communication]
+        };
+
     private Criterion(int id, string name) : base(id, name) { }
 
     /// <summary>I-REV-5: criteria must belong to the reviewed subject type.</summary>
-    public static IReadOnlyList<Criterion> AllowedFor(SubjectType subjectType)
+    public static ErrorOr<Criterion[]> AllowedFor(SubjectType subjectType)
     {
-        if (subjectType == SubjectType.Dinner) return [Food, Ambience, Value];
-        if (subjectType == SubjectType.Host) return [Hospitality, Communication, Cleanliness];
-        if (subjectType == SubjectType.Menu) return [Taste, Variety, Accuracy];
-        if (subjectType == SubjectType.Guest) return [Respect, Punctuality, Communication];
-        throw new ArgumentOutOfRangeException(nameof(subjectType), subjectType, "Unknown subject type.");
+        if (AllowedBySubject.TryGetValue(subjectType.Name, out var allowed))
+        {
+            return allowed.ToArray();
+        }
+
+        return Errors.Review.UnknownSubjectType;
     }
 
-    public bool IsAllowedFor(SubjectType subjectType) => AllowedFor(subjectType).Contains(this);
+    public bool IsAllowedFor(SubjectType subjectType) =>
+        AllowedBySubject.TryGetValue(subjectType.Name, out var allowed) && allowed.Contains(this);
 }

@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.ValueObjects;
 
@@ -19,16 +21,16 @@ public sealed class RatingSnapshot : ValueObject
 
     public static RatingSnapshot Empty => new(0m, 0);
 
-    public static RatingSnapshot Create(decimal average, int count)
+    public static ErrorOr<RatingSnapshot> Create(decimal average, int count)
     {
         if (count < 0)
         {
-            throw new ArgumentException("Rating count cannot be negative.", nameof(count));
+            return Errors.Profile.Invalid("Rating count", "Rating count cannot be negative.");
         }
 
         if (average < 0 || average > 5)
         {
-            throw new ArgumentException("Rating average must be between 0 and 5.", nameof(average));
+            return Errors.Profile.Invalid("Rating average", "Rating average must be between 0 and 5.");
         }
 
         return new RatingSnapshot(Math.Round(average, 2, MidpointRounding.AwayFromZero), count);

@@ -1,8 +1,10 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Profiles.Events;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.Events;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Profiles.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
 
@@ -67,17 +69,17 @@ public sealed class HostProfile : AggregateRoot<HostId>
     public IReadOnlyList<DomainEvent> DomainEvents => _domainEvents.AsReadOnly();
 
     /// <summary>I-PRF-H1: exactly one profile per user; id equals the user id.</summary>
-    public static HostProfile Create(HostId hostId, Guid userId, DisplayName displayName, DateTime utcNow)
+    public static ErrorOr<HostProfile> Create(HostId hostId, Guid userId, DisplayName displayName, DateTime utcNow)
     {
         var profile = new HostProfile(
             hostId,
             userId,
             displayName,
-            Bio.Create(null),
+            Bio.Empty,
             PhotoUrl.Create(null),
             [],
             [],
-            HomeBase.Create("Unknown", null, "IN"),
+            HomeBase.Unknown,
             Verification.Unverified,
             RatingSnapshot.Empty,
             ProfileStatus.Active,
@@ -109,7 +111,7 @@ public sealed class HostProfile : AggregateRoot<HostId>
             verification, ratingSnapshot, status, version, createdAtUtc, updatedAtUtc);
 
     /// <summary>I-PRF-H4: only the owning user may edit public profile fields.</summary>
-    public void Update(
+    public ErrorOr<Success> Update(
         DisplayName displayName,
         Bio bio,
         PhotoUrl photoUrl,
@@ -119,7 +121,11 @@ public sealed class HostProfile : AggregateRoot<HostId>
         Guid actorId,
         DateTime utcNow)
     {
-        EnsureOwner(actorId);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
 
         DisplayName = displayName;
         Bio = bio;
@@ -132,31 +138,46 @@ public sealed class HostProfile : AggregateRoot<HostId>
 
         BumpVersion(utcNow);
         Raise(new HostProfileUpdated(Id.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>I-PRF-H2: verification is an Admin action, not something the host can self-grant.</summary>
-    public void Verify(Guid adminId, DateTime utcNow)
+    public ErrorOr<Success> Verify(Guid adminId, DateTime utcNow)
     {
         if (Verification.Status == VerificationStatus.Verified)
         {
-            return;
+            return Result.Success;
         }
 
-        Verification = Verification.Verify(adminId, utcNow);
+        var verification = Verification.Verify(adminId, utcNow);
+        if (verification.IsError)
+        {
+            return verification.Errors;
+        }
+
+        Verification = verification.Value;
         BumpVersion(utcNow);
         Raise(new HostVerified(Id.Value, adminId, utcNow));
+        return Result.Success;
     }
 
-    public void RevokeVerification(Guid adminId, DateTime utcNow)
+    public ErrorOr<Success> RevokeVerification(Guid adminId, DateTime utcNow)
     {
         if (Verification.Status == VerificationStatus.Unverified)
         {
-            return;
+            return Result.Success;
         }
 
-        Verification = Verification.Revoke(adminId);
+        var verification = Verification.Revoke(adminId);
+        if (verification.IsError)
+        {
+            return verification.Errors;
+        }
+
+        Verification = verification.Value;
         BumpVersion(utcNow);
         Raise(new HostVerificationRevoked(Id.Value, adminId, utcNow));
+        return Result.Success;
     }
 
     /// <summary>
@@ -181,12 +202,14 @@ public sealed class HostProfile : AggregateRoot<HostId>
         return events;
     }
 
-    private void EnsureOwner(Guid actorId)
+    private ErrorOr<Success> EnsureOwner(Guid actorId)
     {
         if (actorId != UserId)
         {
-            throw new InvalidOperationException("Only the owning user may update this profile.");
+            return Errors.Profile.NotOwner;
         }
+
+        return Result.Success;
     }
 
     private void BumpVersion(DateTime utcNow)

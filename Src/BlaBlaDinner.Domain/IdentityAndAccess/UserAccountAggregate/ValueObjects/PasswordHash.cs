@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 
@@ -15,15 +17,18 @@ public sealed class PasswordHash : ValueObject
         Value = value;
     }
 
-    public static PasswordHash Create(string hash)
+    public static ErrorOr<PasswordHash> Create(string hash)
     {
         if (string.IsNullOrWhiteSpace(hash))
         {
-            throw new ArgumentException("Password hash is required.", nameof(hash));
+            return Errors.IdentityAndAccess.Required("Password hash");
         }
 
         return new PasswordHash(hash);
     }
+
+    /// <summary>Trusted construction for repository materialisation.</summary>
+    public static PasswordHash Rehydrate(string value) => new(value);
 
     public override IEnumerable<object> GetEqualityComponents()
     {

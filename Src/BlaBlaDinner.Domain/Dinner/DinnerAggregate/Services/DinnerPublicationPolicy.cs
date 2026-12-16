@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Dinner.DinnerAggregate.Services;
 
@@ -10,7 +12,7 @@ public static class DinnerPublicationPolicy
 {
     public const int MinimumLeadTimeHours = 12;
 
-    public static void EnsurePublishable(
+    public static ErrorOr<Success> EnsurePublishable(
         DinnerSchedule? schedule,
         Venue? venue,
         Capacity? capacity,
@@ -21,34 +23,36 @@ public static class DinnerPublicationPolicy
     {
         if (!menuIsActive || snapshot is null)
         {
-            throw new InvalidOperationException(
+            return Errors.Dinner.PublicationIncomplete(
                 "MENU_NOT_ACTIVE: publication requires an ACTIVE menu snapshot.");
         }
 
         if (venue is null)
         {
-            throw new InvalidOperationException("VENUE_INCOMPLETE: a full venue is required.");
+            return Errors.Dinner.PublicationIncomplete("VENUE_INCOMPLETE: a full venue is required.");
         }
 
         if (capacity is null)
         {
-            throw new InvalidOperationException("CAPACITY_REQUIRED: capacity must be configured.");
+            return Errors.Dinner.PublicationIncomplete("CAPACITY_REQUIRED: capacity must be configured.");
         }
 
         if (pricing is null)
         {
-            throw new InvalidOperationException("PRICE_REQUIRED: pricing must be configured.");
+            return Errors.Dinner.PublicationIncomplete("PRICE_REQUIRED: pricing must be configured.");
         }
 
         if (schedule is null)
         {
-            throw new InvalidOperationException("SCHEDULE_REQUIRED: a schedule must be configured.");
+            return Errors.Dinner.PublicationIncomplete("SCHEDULE_REQUIRED: a schedule must be configured.");
         }
 
         if (schedule.StartAtUtc < utcNow.AddHours(MinimumLeadTimeHours))
         {
-            throw new InvalidOperationException(
+            return Errors.Dinner.PublicationIncomplete(
                 $"DINNER_TOO_SOON: startAt must be at least {MinimumLeadTimeHours}h away.");
         }
+
+        return Result.Success;
     }
 }

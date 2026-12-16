@@ -2,6 +2,7 @@ using BlaBlaDinner.Domain.Menu.MenuAggregate;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.Entities;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.Enums;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Common.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -22,12 +23,12 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
         builder.HasKey(menu => menu.Id);
         builder.Property(menu => menu.Id)
             .ValueGeneratedNever()
-            .HasConversion(id => id.Value, value => MenuId.Create(value));
+            .HasConversion(id => id.Value, value => MenuId.Rehydrate(value));
 
         builder.Property(menu => menu.HostId)
             .HasColumnName("HostId")
             .IsRequired()
-            .HasConversion(id => id.Value, value => HostId.Create(value));
+            .HasConversion(id => id.Value, value => HostId.Rehydrate(value));
 
         builder.HasIndex(menu => new { menu.HostId, menu.Status })
             .HasDatabaseName("IX_Menus_HostId_Status");
@@ -36,7 +37,7 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
             .HasColumnName("Title")
             .HasMaxLength(MenuTitle.MaxLength)
             .IsRequired()
-            .HasConversion(title => title.Value, value => MenuTitle.Create(value));
+            .HasConversion(title => title.Value, value => MenuTitle.Rehydrate(value));
 
         builder.Property(menu => menu.Description)
             .HasColumnName("Description")
@@ -47,19 +48,19 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
             .HasColumnName("Cuisine")
             .HasMaxLength(200)
             .IsRequired()
-            .HasConversion(cuisine => cuisine.Value, value => Cuisine.Create(value));
+            .HasConversion(cuisine => cuisine.Value, value => Cuisine.Rehydrate(value));
 
         builder.Property(menu => menu.Status)
             .HasColumnName("Status")
             .HasMaxLength(20)
             .IsRequired()
-            .HasConversion(status => status.Name, name => ParseMenuStatus(name));
+            .HasConversion(status => status.Name, name => Enumeration.Rehydrate<MenuStatus>(name));
 
         builder.Property(menu => menu.ClonedFrom)
             .HasColumnName("ClonedFrom")
             .HasConversion<Guid?>(
                 id => id == null ? null : id.Value,
-                value => value == null ? null : MenuId.Create(value.Value));
+                value => value == null ? null : MenuId.Rehydrate(value.Value));
 
         // Optimistic concurrency for SaveAsync(menu, expectedVersion).
         builder.Property(menu => menu.Version)
@@ -82,7 +83,7 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
 
             sections.Property(section => section.Id)
                 .ValueGeneratedNever()
-                .HasConversion(id => id.Value, value => MenuSectionId.Create(value));
+                .HasConversion(id => id.Value, value => MenuSectionId.Rehydrate(value));
 
             sections.Property(section => section.Name)
                 .HasColumnName("Name")
@@ -93,7 +94,7 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
                 .HasColumnName("CourseType")
                 .HasMaxLength(20)
                 .IsRequired()
-                .HasConversion(type => type.Name, name => ParseCourseType(name));
+                .HasConversion(type => type.Name, name => Enumeration.Rehydrate<CourseType>(name));
 
             sections.Property(section => section.Description)
                 .HasColumnName("Description")
@@ -102,7 +103,7 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
             sections.Property(section => section.DisplayOrder)
                 .HasColumnName("DisplayOrder")
                 .IsRequired()
-                .HasConversion(order => order.Value, value => DisplayOrder.Create(value));
+                .HasConversion(order => order.Value, value => DisplayOrder.Rehydrate(value));
 
             sections.HasIndex("MenuId");
             sections.HasIndex("MenuId", "DisplayOrder")
@@ -117,7 +118,7 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
 
                 items.Property(item => item.Id)
                     .ValueGeneratedNever()
-                    .HasConversion(id => id.Value, value => MenuItemId.Create(value));
+                    .HasConversion(id => id.Value, value => MenuItemId.Rehydrate(value));
 
                 items.Property(item => item.Name)
                     .HasColumnName("Name")
@@ -132,27 +133,27 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
                 items.Property(item => item.DisplayOrder)
                     .HasColumnName("DisplayOrder")
                     .IsRequired()
-                    .HasConversion(order => order.Value, value => DisplayOrder.Create(value));
+                    .HasConversion(order => order.Value, value => DisplayOrder.Rehydrate(value));
 
                 items.Property(item => item.DietaryTags)
                     .HasColumnName("DietaryTags")
                     .IsRequired()
                     .HasConversion(
                         tags => tags.Select(tag => tag.Name).ToArray(),
-                        names => names.Select(ParseDietaryTag).ToArray());
+                        names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray());
 
                 items.Property(item => item.Allergens)
                     .HasColumnName("Allergens")
                     .IsRequired()
                     .HasConversion(
                         allergens => allergens.Select(allergen => allergen.Name).ToArray(),
-                        names => names.Select(ParseAllergen).ToArray());
+                        names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToArray());
 
                 items.Property(item => item.SpiceLevel)
                     .HasColumnName("SpiceLevel")
                     .HasMaxLength(20)
                     .IsRequired()
-                    .HasConversion(level => level.Name, name => ParseSpiceLevel(name));
+                    .HasConversion(level => level.Name, name => Enumeration.Rehydrate<SpiceLevel>(name));
 
                 items.HasIndex("MenuSectionId");
                 items.HasIndex("MenuSectionId", "DisplayOrder")
@@ -173,58 +174,8 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
         builder.Ignore(menu => menu.DomainEvents);
     }
 
-    private static MenuStatus ParseMenuStatus(string name) => name switch
-    {
-        "DRAFT" => MenuStatus.Draft,
-        "ACTIVE" => MenuStatus.Active,
-        "ARCHIVED" => MenuStatus.Archived,
-        _ => throw new InvalidOperationException($"Unknown menu status '{name}'.")
-    };
 
-    private static CourseType ParseCourseType(string name) => name switch
-    {
-        "STARTER" => CourseType.Starter,
-        "MAIN" => CourseType.Main,
-        "DESSERT" => CourseType.Dessert,
-        "BEVERAGE" => CourseType.Beverage,
-        "OTHER" => CourseType.Other,
-        _ => throw new InvalidOperationException($"Unknown course type '{name}'.")
-    };
 
-    private static SpiceLevel ParseSpiceLevel(string name) => name switch
-    {
-        "NONE" => SpiceLevel.None,
-        "MILD" => SpiceLevel.Mild,
-        "MEDIUM" => SpiceLevel.Medium,
-        "HOT" => SpiceLevel.Hot,
-        _ => throw new InvalidOperationException($"Unknown spice level '{name}'.")
-    };
 
-    private static DietaryTag ParseDietaryTag(string name) => name switch
-    {
-        "VEGETARIAN" => DietaryTag.Vegetarian,
-        "VEGAN" => DietaryTag.Vegan,
-        "NON_VEGETARIAN" => DietaryTag.NonVegetarian,
-        "HALAL" => DietaryTag.Halal,
-        "JAIN" => DietaryTag.Jain,
-        "GLUTEN_FREE" => DietaryTag.GlutenFree,
-        "DAIRY_FREE" => DietaryTag.DairyFree,
-        "NUT_FREE" => DietaryTag.NutFree,
-        _ => throw new InvalidOperationException($"Unknown dietary tag '{name}'.")
-    };
 
-    private static Allergen ParseAllergen(string name) => name switch
-    {
-        "GLUTEN" => Allergen.Gluten,
-        "DAIRY" => Allergen.Dairy,
-        "NUTS" => Allergen.Nuts,
-        "PEANUTS" => Allergen.Peanuts,
-        "EGGS" => Allergen.Eggs,
-        "SOY" => Allergen.Soy,
-        "FISH" => Allergen.Fish,
-        "SHELLFISH" => Allergen.Shellfish,
-        "SESAME" => Allergen.Sesame,
-        "MUSTARD" => Allergen.Mustard,
-        _ => throw new InvalidOperationException($"Unknown allergen '{name}'.")
-    };
 }

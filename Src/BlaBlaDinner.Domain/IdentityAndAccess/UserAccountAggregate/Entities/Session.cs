@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Entities;
 
@@ -43,14 +45,20 @@ public sealed class Session : Entity<SessionId>
     public bool IsActive(DateTime utcNow) =>
         RevokedAtUtc is null && utcNow < ExpiresAtUtc;
 
-    public void Rotate(string newRefreshTokenHash, DateTime utcNow)
+    public ErrorOr<Success> Rotate(string newRefreshTokenHash, DateTime utcNow)
     {
         if (!IsActive(utcNow))
         {
-            throw new InvalidOperationException("Cannot rotate an expired or revoked session.");
+            return Errors.IdentityAndAccess.SessionNotActive;
+        }
+
+        if (string.IsNullOrWhiteSpace(newRefreshTokenHash))
+        {
+            return Errors.IdentityAndAccess.Required("Refresh token hash");
         }
 
         RefreshTokenHash = newRefreshTokenHash;
+        return Result.Success;
     }
 
     public void Revoke(DateTime utcNow)

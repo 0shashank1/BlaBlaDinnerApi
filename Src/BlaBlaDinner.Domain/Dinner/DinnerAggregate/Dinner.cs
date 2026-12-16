@@ -1,3 +1,4 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
 using BlaBlaDinner.Domain.Common.ValueObjects;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Entities;
@@ -6,6 +7,7 @@ using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Events;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Services;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Dinner.Events;
+using ErrorOr;
 using BookingPolicyVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.BookingPolicy;
 using CancellationPolicyVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.CancellationPolicy;
 using PricingVo = BlaBlaDinner.Domain.Dinner.DinnerAggregate.ValueObjects.Pricing;
@@ -154,28 +156,61 @@ public sealed class Dinner : AggregateRoot<DinnerId>
             cuisineTags, allocations, version, createdAtUtc, publishedAtUtc, updatedAtUtc);
 
     /// <summary>I-DIN-7: venue is frozen while any RESERVED allocation exists.</summary>
-    public void SetVenue(Venue venue, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> SetVenue(Venue venue, Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureEditable();
-        EnsureNoActiveReservations();
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var editable = EnsureEditable();
+        if (editable.IsError)
+        {
+            return editable.Errors;
+        }
+
+        var frozen = EnsureNoActiveReservations();
+        if (frozen.IsError)
+        {
+            return frozen.Errors;
+        }
 
         var publicArea = PublicAreaCalculator.From(
             venue.Address, venue.Location, venue.PublicArea.RadiusMeters);
+        if (publicArea.IsError)
+        {
+            return publicArea.Errors;
+        }
 
-        Venue = VenueVo.Create(venue.Address, venue.Location, publicArea, venue.AccessNotes);
+        Venue = VenueVo.Create(venue.Address, venue.Location, publicArea.Value, venue.AccessNotes);
 
         BumpVersion(utcNow);
         Raise(new DinnerVenueSet(
             Id.Value, Venue.PublicArea.Locality, Venue.PublicArea.RadiusMeters, utcNow));
+        return Result.Success;
     }
 
     /// <summary>I-DIN-7/I-DIN-8: schedule is frozen while any RESERVED allocation exists.</summary>
-    public void SetSchedule(DinnerSchedule schedule, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> SetSchedule(DinnerSchedule schedule, Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureEditable();
-        EnsureNoActiveReservations();
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var editable = EnsureEditable();
+        if (editable.IsError)
+        {
+            return editable.Errors;
+        }
+
+        var frozen = EnsureNoActiveReservations();
+        if (frozen.IsError)
+        {
+            return frozen.Errors;
+        }
 
         Schedule = schedule;
         BumpVersion(utcNow);
@@ -186,20 +221,49 @@ public sealed class Dinner : AggregateRoot<DinnerId>
             schedule.TimeZone,
             schedule.BookingClosesAtUtc,
             utcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// I-DIN-6/I-DIN-9: capacity cannot drop below reserved slots; a price change bumps
     /// pricingVersion so stale reservations are rejected.
     /// </summary>
-    public void SetCapacityAndPrice(Capacity capacity, Money price, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> SetCapacityAndPrice(Capacity capacity, Money price, Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureEditable();
-        EnsureCapacityCoversReservations(capacity);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var editable = EnsureEditable();
+        if (editable.IsError)
+        {
+            return editable.Errors;
+        }
+
+        var coversReservations = EnsureCapacityCoversReservations(capacity);
+        if (coversReservations.IsError)
+        {
+            return coversReservations.Errors;
+        }
 
         Capacity = capacity;
-        Pricing = Pricing is null ? PricingVo.Create(price) : Pricing.ChangePrice(price);
+
+        if (Pricing is null)
+        {
+            Pricing = PricingVo.Create(price);
+        }
+        else
+        {
+            var changed = Pricing.ChangePrice(price);
+            if (changed.IsError)
+            {
+                return changed.Errors;
+            }
+
+            Pricing = changed.Value;
+        }
 
         BumpVersion(utcNow);
         Raise(new DinnerCapacityAndPriceSet(
@@ -211,9 +275,10 @@ public sealed class Dinner : AggregateRoot<DinnerId>
             Pricing.PricePerSlot.Currency,
             Pricing.PricingVersion,
             utcNow));
+        return Result.Success;
     }
 
-    public void SetPolicies(
+    public ErrorOr<Success> SetPolicies(
         BookingPolicy bookingPolicy,
         CancellationPolicy cancellationPolicy,
         IEnumerable<string> houseRules,
@@ -222,8 +287,17 @@ public sealed class Dinner : AggregateRoot<DinnerId>
         Guid actorId,
         DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureEditable();
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var editable = EnsureEditable();
+        if (editable.IsError)
+        {
+            return editable.Errors;
+        }
 
         BookingPolicy = bookingPolicy;
         CancellationPolicy = cancellationPolicy;
@@ -237,25 +311,54 @@ public sealed class Dinner : AggregateRoot<DinnerId>
         BumpVersion(utcNow);
         Raise(new DinnerPoliciesSet(
             Id.Value, bookingPolicy.Mode.Name, cancellationPolicy.Type.Name, utcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// I-DIN-5/I-DIN-10: publishes only when every guard passes, then freezes the snapshot.
     /// <paramref name="menuIsActive"/> comes from the Menu ACL; the snapshot itself is a local copy.
     /// </summary>
-    public void Publish(MenuSnapshot snapshot, bool menuIsActive, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> Publish(MenuSnapshot snapshot, bool menuIsActive, Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        if (Status != DinnerStatus.Draft)
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
         {
-            throw new InvalidOperationException("DINNER_NOT_DRAFT: only a draft can be published.");
+            return owner.Errors;
         }
 
-        DinnerPublicationPolicy.EnsurePublishable(
-            Schedule, Venue, Capacity, Pricing, snapshot, menuIsActive, utcNow);
+        if (Status != DinnerStatus.Draft)
+        {
+            return Errors.Dinner.NotDraft;
+        }
 
-        BookingPolicy ??= BookingPolicyVo.Create(BookingMode.Instant);
-        CancellationPolicy ??= CancellationPolicyVo.Create(CancellationPolicyType.Moderate, 48);
+        var publishable = DinnerPublicationPolicy.EnsurePublishable(
+            Schedule, Venue, Capacity, Pricing, snapshot, menuIsActive, utcNow);
+        if (publishable.IsError)
+        {
+            return publishable.Errors;
+        }
+
+        if (BookingPolicy is null)
+        {
+            var bookingPolicy = BookingPolicyVo.Create(BookingMode.Instant);
+            if (bookingPolicy.IsError)
+            {
+                return bookingPolicy.Errors;
+            }
+
+            BookingPolicy = bookingPolicy.Value;
+        }
+
+        if (CancellationPolicy is null)
+        {
+            var cancellationPolicy = CancellationPolicyVo.Create(CancellationPolicyType.Moderate, 48);
+            if (cancellationPolicy.IsError)
+            {
+                return cancellationPolicy.Errors;
+            }
+
+            CancellationPolicy = cancellationPolicy.Value;
+        }
 
         MenuSnapshot = snapshot;
         Status = DinnerStatus.Published;
@@ -283,13 +386,14 @@ public sealed class Dinner : AggregateRoot<DinnerId>
             BookingPolicy.Mode.Name,
             CancellationPolicy.Type.Name,
             utcNow));
+        return Result.Success;
     }
 
     /// <summary>
     /// I-DIN-6/I-DIN-8: public fields stay editable, but capacity cannot fall below reserved
     /// slots and a price change bumps the version. Schedule and venue are not touched here.
     /// </summary>
-    public void ChangeDetails(
+    public ErrorOr<Success> ChangeDetails(
         DinnerTitle? title,
         DinnerDescription? description,
         Capacity? capacity,
@@ -300,8 +404,17 @@ public sealed class Dinner : AggregateRoot<DinnerId>
         Guid actorId,
         DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureEditable();
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var editable = EnsureEditable();
+        if (editable.IsError)
+        {
+            return editable.Errors;
+        }
 
         if (title is not null)
         {
@@ -315,14 +428,29 @@ public sealed class Dinner : AggregateRoot<DinnerId>
 
         if (capacity is not null)
         {
-            EnsureCapacityCoversReservations(capacity);
+            var coversReservations = EnsureCapacityCoversReservations(capacity);
+            if (coversReservations.IsError)
+            {
+                return coversReservations.Errors;
+            }
+
             Capacity = capacity;
         }
 
         if (newPrice is not null)
         {
-            Pricing = (Pricing ?? throw new InvalidOperationException("PRICE_REQUIRED: pricing is not configured."))
-                .ChangePrice(newPrice);
+            if (Pricing is null)
+            {
+                return Errors.Dinner.Required("Pricing");
+            }
+
+            var changed = Pricing.ChangePrice(newPrice);
+            if (changed.IsError)
+            {
+                return changed.Errors;
+            }
+
+            Pricing = changed.Value;
         }
 
         if (houseRules is not null)
@@ -347,32 +475,45 @@ public sealed class Dinner : AggregateRoot<DinnerId>
         Raise(new DinnerDetailsChanged(
             Id.Value, Title.Value, Description.Value, Capacity?.TotalSlots ?? 0,
             Pricing?.PricingVersion ?? 0, utcNow));
+        return Result.Success;
     }
 
-    public void CloseBooking(Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> CloseBooking(Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
         if (Status != DinnerStatus.Published)
         {
-            throw new InvalidOperationException("DINNER_NOT_PUBLISHED: booking cannot be closed.");
+            return Errors.Dinner.NotPublished;
         }
 
         Status = DinnerStatus.BookingClosed;
         BumpVersion(utcNow);
         Raise(new DinnerBookingClosed(Id.Value, utcNow));
+        return Result.Success;
     }
 
-    public void ReopenBooking(Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> ReopenBooking(Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
         if (Status != DinnerStatus.BookingClosed)
         {
-            throw new InvalidOperationException("DINNER_NOT_CLOSED: booking cannot be reopened.");
+            return Errors.Dinner.NotClosed;
         }
 
         Status = DinnerStatus.Published;
         BumpVersion(utcNow);
         Raise(new DinnerBookingReopened(Id.Value, utcNow));
+        return Result.Success;
     }
 
     /// <summary>
@@ -461,27 +602,43 @@ public sealed class Dinner : AggregateRoot<DinnerId>
     }
 
     /// <summary>I-DIN-11: COMPLETED and CANCELLED are terminal.</summary>
-    public void Cancel(string reason, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> Cancel(string reason, Guid actorId, DateTime utcNow)
     {
-        EnsureOwner(actorId);
-        EnsureNotTerminal();
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
+        var notTerminal = EnsureNotTerminal();
+        if (notTerminal.IsError)
+        {
+            return notTerminal.Errors;
+        }
 
         Status = DinnerStatus.Cancelled;
         BumpVersion(utcNow);
         Raise(new DinnerCancelled(Id.Value, reason ?? string.Empty, utcNow));
+        return Result.Success;
     }
 
-    public void Complete(DateTime utcNow, Guid actorId)
+    public ErrorOr<Success> Complete(DateTime utcNow, Guid actorId)
     {
-        EnsureOwner(actorId);
+        var owner = EnsureOwner(actorId);
+        if (owner.IsError)
+        {
+            return owner.Errors;
+        }
+
         if (Status != DinnerStatus.Published && Status != DinnerStatus.BookingClosed)
         {
-            throw new InvalidOperationException("DINNER_NOT_COMPLETABLE: dinner is not active.");
+            return Errors.Dinner.NotCompletable;
         }
 
         Status = DinnerStatus.Completed;
         BumpVersion(utcNow);
         Raise(new DinnerCompleted(Id.Value, utcNow, utcNow));
+        return Result.Success;
     }
 
     public IReadOnlyList<DomainEvent> PullDomainEvents()
@@ -500,43 +657,50 @@ public sealed class Dinner : AggregateRoot<DinnerId>
         return reason;
     }
 
-    private void EnsureOwner(Guid actorId)
+    private ErrorOr<Success> EnsureOwner(Guid actorId)
     {
         if (actorId != HostId.Value)
         {
-            throw new InvalidOperationException("Only the owning host may modify this dinner.");
+            return Errors.Dinner.NotOwner;
         }
+
+        return Result.Success;
     }
 
-    private void EnsureNotTerminal()
+    private ErrorOr<Success> EnsureNotTerminal()
     {
         if (IsTerminal)
         {
-            throw new InvalidOperationException("DINNER_TERMINAL: completed or cancelled dinners are immutable.");
+            return Errors.Dinner.Terminal;
         }
+
+        return Result.Success;
     }
 
-    private void EnsureEditable()
-    {
-        EnsureNotTerminal();
-    }
+    private ErrorOr<Success> EnsureEditable() => EnsureNotTerminal();
 
-    private void EnsureNoActiveReservations()
+    private ErrorOr<Success> EnsureNoActiveReservations()
     {
         if (HasActiveReservations)
         {
-            throw new InvalidOperationException(
+            return Errors.Dinner.Invalid(
+                "Dinner schedule",
                 "DINNER_SCHEDULE_FROZEN: cancel the dinner instead of moving it (I-DIN-7).");
         }
+
+        return Result.Success;
     }
 
-    private void EnsureCapacityCoversReservations(Capacity capacity)
+    private ErrorOr<Success> EnsureCapacityCoversReservations(Capacity capacity)
     {
         if (capacity.TotalSlots < ReservedSlots)
         {
-            throw new InvalidOperationException(
+            return Errors.Dinner.Invalid(
+                "Capacity",
                 "CAPACITY_BELOW_RESERVED: totalSlots cannot drop below reservedSlots (I-DIN-6).");
         }
+
+        return Result.Success;
     }
 
     private void BumpVersion(DateTime utcNow)

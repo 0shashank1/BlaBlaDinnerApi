@@ -1,8 +1,8 @@
-using Mapster;
-using Menus = BlaBlaDinner.Contracts.Menus ;
 using BlaBlaDinner.Application.Menus.Commands.CreateMenu;
-using BlaBlaDinner.Domain.MenuAggregate;
-using BlaBlaDinner.Domain.MenuAggregate.Entities;
+using BlaBlaDinner.Contracts.Menus;
+using BlaBlaDinner.Domain.Menu.MenuAggregate;
+using BlaBlaDinner.Domain.Menu.MenuAggregate.Entities;
+using Mapster;
 
 namespace BlaBlaDinner.Api.Common.Mapping;
 
@@ -10,23 +10,32 @@ public class MenuMappingConfig : IRegister
 {
     public void Register(TypeAdapterConfig config)
     {
-
-        config.NewConfig<(Menus.CreateMenuRequest Request, string HostId), CreateMenuCommand>()
+        config.NewConfig<(CreateMenuRequest Request, string HostId), CreateMenuCommand>()
             .Map(dest => dest.HostId, src => src.HostId)
-            .Map(dest => dest, src => src.Request);
+            .Map(dest => dest.Name, src => src.Request.Name)
+            .Map(dest => dest.Description, src => src.Request.Description)
+            .Map(dest => dest.Sections, src => src.Request.Sections);
 
-
-        config.NewConfig<Menu, Menus.MenuResponse>()
+        config.NewConfig<Menu, MenuResponse>()
             .Map(dest => dest.Id, src => src.Id.Value)
-            .Map(dest => dest.AverageRating, src => src.AverageRating.Value)
+            .Map(dest => dest.Name, src => src.Title.Value)
+            .Map(dest => dest.Description, src => src.Description)
+            .Map(dest => dest.Cuisine, src => src.Cuisine.Value)
+            .Map(dest => dest.Status, src => src.Status.Name)
+            .Map(dest => dest.Items, src => src.Sections)
             .Map(dest => dest.HostId, src => src.HostId.Value)
-            .Map(dest => dest.DinnerIds, src => src.DinnerIds.Select(dinnerId => dinnerId.Value))
-            .Map(dest => dest.MenuReviewIds, src => src.MenuReviewIds.Select(menuReviewId => menuReviewId.Value));
+            .Map(dest => dest.CreatedDateTime, src => src.CreatedAtUtc)
+            .Map(dest => dest.UpdatedDateTime, src => src.UpdatedAtUtc);
 
-        config.NewConfig<MenuSection, Menus.MenuSectionResponse>()
-            .Map(dest => dest.Id, src => src.Id.Value);
+        config.NewConfig<MenuSection, MenuSectionResponse>()
+            .Map(dest => dest.Id, src => src.Id.Value)
+            .Map(dest => dest.Name, src => src.Name)
+            .Map(dest => dest.Description, src => src.Description ?? string.Empty)
+            .Map(dest => dest.Items, src => src.Items);
 
-        config.NewConfig<MenuItem, Menus.MenuItemResponse>()
-            .Map(dest => dest.Id, src => src.Id.Value);
+        config.NewConfig<MenuItem, MenuItemResponse>()
+            .Map(dest => dest.Id, src => src.Id.Value)
+            .Map(dest => dest.Name, src => src.Name)
+            .Map(dest => dest.Description, src => src.Description);
     }
 }

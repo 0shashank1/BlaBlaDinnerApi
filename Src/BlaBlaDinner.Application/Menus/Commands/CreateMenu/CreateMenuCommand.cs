@@ -1,11 +1,11 @@
-using BlaBlaDinner.Domain.MenuAggregate;
+using BlaBlaDinner.Domain.Menu.MenuAggregate;
 using ErrorOr;
 using MediatR;
 
 namespace BlaBlaDinner.Application.Menus.Commands.CreateMenu;
 
- public record CreateMenuCommand(
-     string HostId,
+public record CreateMenuCommand(
+    string HostId,
     string Name,
     string Description,
     List<MenuSectionCommand> Sections) : IRequest<ErrorOr<Menu>>;
@@ -13,7 +13,7 @@ namespace BlaBlaDinner.Application.Menus.Commands.CreateMenu;
 public record MenuSectionCommand(
     string Name,
     string Description,
-    List<MenuItemCommand> MenuItems);
+    List<MenuItemCommand> Items);
 
 public record MenuItemCommand(
     string Name,

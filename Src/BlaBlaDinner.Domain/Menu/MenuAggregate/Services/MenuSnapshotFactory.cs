@@ -1,5 +1,7 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.Enums;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.ValueObjects;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Menu.MenuAggregate.Services;
 
@@ -14,12 +16,11 @@ public static class MenuSnapshotFactory
     /// Creates a snapshot from the menu's current state. Only an ACTIVE menu may be captured —
     /// the Dinner context requires a stable, host-owned catalogue at publish time.
     /// </summary>
-    public static MenuSnapshot Capture(Menu menu, DateTime utcNow)
+    public static ErrorOr<MenuSnapshot> Capture(Menu menu, DateTime utcNow)
     {
         if (menu.Status != MenuStatus.Active)
         {
-            throw new InvalidOperationException(
-                "MENU_NOT_ACTIVE: only an ACTIVE menu can be snapshotted for a dinner.");
+            return Errors.Menu.SnapshotUnavailable;
         }
 
         return new MenuSnapshot(

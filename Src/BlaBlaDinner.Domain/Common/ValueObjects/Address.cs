@@ -1,4 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
+using DomainErrors = BlaBlaDinner.Domain.Common.Errors.Errors;
 
 namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
@@ -34,7 +36,7 @@ public sealed class Address : ValueObject
         CountryCode = countryCode;
     }
 
-    public static Address Create(
+    public static ErrorOr<Address> Create(
         string line1,
         string? line2,
         string? locality,
@@ -45,18 +47,18 @@ public sealed class Address : ValueObject
     {
         if (string.IsNullOrWhiteSpace(line1) || line1.Trim().Length > 120)
         {
-            throw new ArgumentException("Address line1 is required (max 120 chars).", nameof(line1));
+            return DomainErrors.Common.Invalid("Common.AddressLine1", "Address line1 is required (max 120 chars).");
         }
 
         if (string.IsNullOrWhiteSpace(city) || city.Trim().Length > 80)
         {
-            throw new ArgumentException("City is required (max 80 chars).", nameof(city));
+            return DomainErrors.Common.Invalid("Common.AddressCity", "City is required (max 80 chars).");
         }
 
         if (string.IsNullOrWhiteSpace(countryCode) || countryCode.Trim().Length != 2 ||
             !countryCode.Trim().All(char.IsAsciiLetter))
         {
-            throw new ArgumentException("Country code must be an ISO-3166-1 alpha-2 code.", nameof(countryCode));
+            return DomainErrors.Common.Invalid("Common.AddressCountryCode", "Country code must be an ISO-3166-1 alpha-2 code.");
         }
 
         return new Address(

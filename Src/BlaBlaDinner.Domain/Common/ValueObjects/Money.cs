@@ -1,4 +1,6 @@
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
+using DomainErrors = BlaBlaDinner.Domain.Common.Errors.Errors;
 
 namespace BlaBlaDinner.Domain.Common.ValueObjects;
 
@@ -17,38 +19,45 @@ public sealed class Money : ValueObject
         Currency = currency;
     }
 
-    public static Money Create(int amount, string currency)
+    public static ErrorOr<Money> Create(int amount, string currency)
     {
         if (amount < 0)
         {
-            throw new ArgumentException("Money amount cannot be negative.", nameof(amount));
+            return DomainErrors.Common.Invalid("Common.MoneyAmount", "Money amount cannot be negative.");
         }
 
         if (string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3 ||
             !currency.Trim().All(char.IsAsciiLetter))
         {
-            throw new ArgumentException("Currency must be an ISO-4217 alpha-3 code.", nameof(currency));
+            return DomainErrors.Common.Invalid("Common.MoneyCurrency", "Currency must be an ISO-4217 alpha-3 code.");
         }
 
         return new Money(amount, currency.Trim().ToUpperInvariant());
     }
 
-    public static Money Zero(string currency) => Create(0, currency);
+    public static ErrorOr<Money> Zero(string currency) => Create(0, currency);
 
-    public Money Add(Money other)
+    public ErrorOr<Money> Add(Money other)
     {
-        EnsureSameCurrency(other);
+        var currencyResult = EnsureSameCurrency(other);
+        if (currencyResult.IsError)
+        {
+            return currencyResult.Errors;
+        }
+
         return Create(Amount + other.Amount, Currency);
     }
 
-    public Money Multiply(int factor) => Create(Amount * factor, Currency);
+    public ErrorOr<Money> Multiply(int factor) => Create(Amount * factor, Currency);
 
-    private void EnsureSameCurrency(Money other)
+    private ErrorOr<Success> EnsureSameCurrency(Money other)
     {
         if (!string.Equals(Currency, other.Currency, StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("MONEY_CURRENCY_MISMATCH: cannot mix currencies.");
+            return DomainErrors.Common.Conflict("Common.MoneyCurrencyMismatch", "Cannot mix currencies.");
         }
+
+        return Result.Success;
     }
 
     public override IEnumerable<object> GetEqualityComponents()

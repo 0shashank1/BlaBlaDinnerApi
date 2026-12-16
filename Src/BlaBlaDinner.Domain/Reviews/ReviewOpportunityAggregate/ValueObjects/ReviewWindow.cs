@@ -1,4 +1,6 @@
+using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Common.Models;
+using ErrorOr;
 
 namespace BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ValueObjects;
 
@@ -19,24 +21,26 @@ public sealed class ReviewWindow : ValueObject
         ClosesAtUtc = closesAtUtc;
     }
 
-    public static ReviewWindow Create(DateTime opensAtUtc, int durationDays = DefaultDurationDays)
+    public static ErrorOr<ReviewWindow> Create(
+        DateTime opensAtUtc, int durationDays = DefaultDurationDays)
     {
         if (durationDays < 1)
         {
-            throw new ArgumentException("Review window duration must be at least one day.", nameof(durationDays));
+            return Errors.Review.Invalid(
+                "Review window duration", "Review window duration must be at least one day.");
         }
 
-        return new ReviewWindow(opensAtUtc.ToUniversalTime(), opensAtUtc.ToUniversalTime().AddDays(durationDays));
+        var start = opensAtUtc.ToUniversalTime();
+        return new ReviewWindow(start, start.AddDays(durationDays));
     }
 
-    public static ReviewWindow Rehydrate(DateTime opensAtUtc, DateTime closesAtUtc)
+    public static ErrorOr<ReviewWindow> Rehydrate(DateTime opensAtUtc, DateTime closesAtUtc)
     {
-        if (closesAtUtc <= opensAtUtc)
-        {
-            throw new ArgumentException("closesAt must be after opensAt.", nameof(closesAtUtc));
-        }
-
-        return new ReviewWindow(opensAtUtc.ToUniversalTime(), closesAtUtc.ToUniversalTime());
+        var start = opensAtUtc.ToUniversalTime();
+        var end = closesAtUtc.ToUniversalTime();
+        return end <= start
+            ? Errors.Review.Invalid("Review window", "closesAt must be after opensAt.")
+            : new ReviewWindow(start, end);
     }
 
     public bool IsOpen(DateTime utcNow) => utcNow <= ClosesAtUtc;
