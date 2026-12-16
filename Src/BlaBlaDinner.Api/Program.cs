@@ -8,18 +8,12 @@ var builder = WebApplication.CreateBuilder(args);
         .AddPresentation()
         .AddApplication()
         .AddInfrastructure(builder.Configuration);
-
-
 }
+
 var app = builder.Build();
 {
-    // errorhandling through middleware.
-    // app.UseMiddleware<ErrorHandlingMiddleware>();
-
-
-    app.UseExceptionHandler("/Error");
+    app.UseExceptionHandler("/error");
     app.UseHttpsRedirection();
-
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();

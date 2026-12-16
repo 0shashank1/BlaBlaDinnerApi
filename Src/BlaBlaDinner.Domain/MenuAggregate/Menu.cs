@@ -56,17 +56,22 @@ public sealed class Menu : AggregateRoot<MenuId>
         UpdatedDateTime = updatedDateTime;
     }
 
-    public static Menu Create(HostId hostId, string name, string description, List<MenuSection>? sections)
+    public static Menu Create(
+        HostId hostId,
+        string name,
+        string description,
+        List<MenuSection>? sections,
+        DateTime createdDateTime)
     {
-        return new Menu(MenuId.CreateUnique(),
+        return new Menu(
+            MenuId.CreateUnique(),
             name,
             description,
             AverageRating.Create(0, 0),
             hostId,
-            DateTime.UtcNow,
-            DateTime.UtcNow,
-            sections ?? []
-        );
+            createdDateTime,
+            createdDateTime,
+            sections ?? []);
     }
 
 

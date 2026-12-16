@@ -1,17 +1,20 @@
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Domain.UserAggregate;
+using Microsoft.EntityFrameworkCore;
+
 namespace BlaBlaDinner.Infrastructure.Persistence.Repositories;
 
-public class UserRepository : IUserRepository
+public class UserRepository(BlaBlaDinnerDbContext dbContext) : IUserRepository
 {
-    private static readonly List<User> _users = new();
-    public void Add(User user)
+    private readonly BlaBlaDinnerDbContext _dbContext = dbContext;
+
+    public async Task AddAsync(User user, CancellationToken cancellationToken = default)
     {
-        _users.Add(user);
+        await _dbContext.AddAsync(user, cancellationToken);
     }
 
-    public User? GetUserByEmail(string email)
+    public async Task<User?> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        return _users.SingleOrDefault(u => u.Email == email);
+        return await _dbContext.Users.SingleOrDefaultAsync(u => u.Email == email, cancellationToken);
     }
 }

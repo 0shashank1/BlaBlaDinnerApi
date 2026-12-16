@@ -4,7 +4,7 @@ namespace BlaBlaDinner.Application.Common.Interfaces.Persistence;
 
 public interface IUserRepository
 {
-    User? GetUserByEmail(string email);
+    Task<User?> GetUserByEmailAsync(string email, CancellationToken cancellationToken = default);
 
-    void Add(User user);
+    Task AddAsync(User user, CancellationToken cancellationToken = default);
 }

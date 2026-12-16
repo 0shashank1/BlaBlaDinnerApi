@@ -1,8 +1,8 @@
+using BlaBlaDinner.Api.Common.Http;
 using ErrorOr;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using BlaBlaDinner.Api.Common.Http;
 
 namespace BlaBlaDinner.Api.Controllers;
 
@@ -10,11 +10,9 @@ namespace BlaBlaDinner.Api.Controllers;
 [Authorize]
 public class ApiController : ControllerBase
 {
-
-
     protected IActionResult Problem(List<Error> errors)
     {
-        if ( errors.Count == 0)
+        if (errors.Count == 0)
         {
             return Problem();
         }
@@ -23,11 +21,9 @@ public class ApiController : ControllerBase
         {
             return ValidationProblem(errors);
         }
+
         HttpContext.Items[HttpContextItemKeys.Errors] = errors;
-
-        var firstError = errors[0];
-
-        return Problem(firstError);
+        return Problem(errors[0]);
     }
 
     private ObjectResult Problem(Error error)
@@ -37,8 +33,10 @@ public class ApiController : ControllerBase
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Validation => StatusCodes.Status400BadRequest,
             ErrorType.NotFound => StatusCodes.Status404NotFound,
+            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             _ => StatusCodes.Status500InternalServerError
         };
+
         return Problem(statusCode: statusCode, title: error.Description);
     }
 
@@ -50,6 +48,7 @@ public class ApiController : ControllerBase
         {
             modelStateDictionary.AddModelError(error.Code, error.Description);
         }
+
         return ValidationProblem(modelStateDictionary);
     }
 }
