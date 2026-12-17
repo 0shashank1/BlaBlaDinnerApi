@@ -3,6 +3,8 @@
 > **Source of truth:** `blabladinner-domain-model.md` (Version 1.0, 2026-12-16).
 > This documentation set reflects the **redesigned** domain model. It is documentation only — no application source code is changed.
 
+
+https://excalidraw.com/#json=PFlQ6ntCkJF-nnIPHd053,TLV2-DdqM6nosfVNlsk5LA
 ---
 
 ## Documentation set
