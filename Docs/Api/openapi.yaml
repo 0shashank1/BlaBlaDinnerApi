@@ -1,0 +1,2102 @@
+openapi: 3.0.3
+info:
+  title: BlaBlaDinner API
+  version: 0.1.0
+  description: |
+    Complete HTTP API reference for BlaBlaDinner.
+
+    ## Implementation status
+    - **Live**: implemented by controllers in `Src/BlaBlaDinner.Api/Controllers/`.
+    - **Designed**: specified by the domain model but not implemented. Paths marked with `x-implementation-status: designed` return `404` on the running API today. They are included so the contract is complete and ready to implement.
+
+    ## Source of truth
+    - Live routes: `Src/BlaBlaDinner.Api/Controllers/`
+    - Error handling: `Src/BlaBlaDinner.Api/Common/Errors/BlaBlaDinnerProblemDetailsFactory.cs`, `Src/BlaBlaDinner.Api/Controllers/ApiController.cs`, `Src/BlaBlaDinner.Api/Controllers/ErrorsController.cs`
+    - Design sketch: `blabladinner-domain-model.md` §11, `Docs/DomainModels/Architecture.md` §10
+
+    ## Notes
+    - Live routes have no `/api` or `/api/v1` prefix. Designed routes use the domain sketch prefix `/api/v1`.
+    - Live create endpoints return **200 OK** (not 201) and no `Location` header.
+    - Domain validation failures are returned as **400** validation problem details with an `errors` dictionary. Non-validation domain failures are returned with the status mapped by `ErrorType` and an `errorCodes` array.
+    - The design sketch's `422`/`423`/top-level `code` error shape does not match the running factory.
+servers:
+  - url: https://localhost:7070
+    description: Local HTTPS (launch profile)
+  - url: http://localhost:5117
+    description: Local HTTP (redirects to HTTPS)
+tags:
+  - name: Authentication
+    description: User registration and login (live).
+  - name: Identity & Access
+    description: Session and role operations (designed).
+  - name: Menus
+    description: Menu authoring (create is live; the rest designed).
+  - name: Profiles
+    description: Guest/host profile operations (designed).
+  - name: Dinners
+    description: Dinner authoring and lifecycle (designed).
+  - name: Discovery
+    description: Public dinner search and details (designed).
+  - name: Booking & Billing
+    description: Quotes, bookings, and host decisions (designed).
+  - name: Reviews & Ratings
+    description: Review opportunities, reviews, and ratings (designed).
+  - name: Admin
+    description: Moderation operations (designed).
+  - name: Errors
+    description: Internal exception-handler target.
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a new user
+      description: |
+        Live endpoint. Creates a `UserAccount` with status `ACTIVE` and role `GUEST`, hashes the password with Argon2id, persists the account, and returns a signed JWT.
+        The endpoint is anonymous; it does not require an Authorization header.
+      operationId: register
+      x-implementation-status: live
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              firstName: Ada
+              lastName: Lovelace
+              email: ada@example.com
+              password: correct horse battery staple
+      responses:
+        '200':
+          description: Account created and JWT issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+              example:
+                id: 019b4c2e-0000-7000-8000-000000000001
+                email: ada@example.com
+                roles: [GUEST]
+                token: eyJhbGciOiJIUzI1NiIs...
+        '400':
+          description: Validation failure (MVC/FluentValidation/domain value object).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblemDetails'
+              example:
+                type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                title: One or more validation errors occurred.
+                status: 400
+                errors:
+                  Email:
+                    - "'Email' must not be empty."
+                traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+        '409':
+          description: Email already registered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                title: Email is already in use.
+                status: 409
+                traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                errorCodes: [IAM.DuplicateEmail]
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Log in and obtain a JWT
+      description: |
+        Live endpoint. Looks up the account, verifies the password hash, records failures/lockout through `UserAccount.Authenticate`, saves changes, and returns a fresh JWT.
+        Invalid credentials are modeled as a domain validation error and therefore return **400** (not 401).
+      operationId: login
+      x-implementation-status: live
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: ada@example.com
+              password: correct horse battery staple
+      responses:
+        '200':
+          description: Authenticated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+        '400':
+          description: Validation failure or invalid credentials.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblemDetails'
+              examples:
+                invalidCredentials:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.1
+                    title: One or more validation errors occurred.
+                    status: 400
+                    errors:
+                      Auth.InvalidCredentials: [Invalid credentials.]
+                    traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+        '409':
+          description: Account suspended or locked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                locked:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                    title: Account is temporarily locked after repeated failed logins.
+                    status: 409
+                    traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                    errorCodes: [IAM.AccountLocked]
+                suspended:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                    title: Suspended accounts cannot authenticate or start sessions.
+                    status: 409
+                    traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                    errorCodes: [IAM.Suspended]
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /hosts/{hostId}/menus:
+    post:
+      tags: [Menus]
+      summary: Create a menu for a host
+      description: |
+        Live endpoint. Creates a draft menu with sections and items.
+        The handler sets `Cuisine="UNKNOWN"`, `Status="DRAFT"`, section `courseType=Other`, and item dietary tags/allergens/spice to empty/None.
+        Authorization: any valid bearer token is accepted; **the caller is not checked against `hostId`** (current implementation limitation).
+      operationId: createMenu
+      x-implementation-status: live
+      parameters:
+        - $ref: '#/components/parameters/HostId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMenuRequest'
+            example:
+              name: Sunday lunch
+              description: Home-cooked seasonal dishes
+              sections:
+                - name: Mains
+                  description: Served family style
+                  items:
+                    - name: Pasta
+                      description: Tomato and basil
+      responses:
+        '200':
+          description: Menu created. (Returns 200, not 201.)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResponse'
+        '400':
+          description: Validation failure (missing/invalid fields, limits).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ValidationProblemDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Domain conflict (duplicate section/item name).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                title: Section names must be unique within a menu.
+                status: 409
+                traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                errorCodes: [Menu.DuplicateSection]
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /error:
+    get:
+      tags: [Errors]
+      summary: Internal exception-handler target
+      description: |
+        Live but internal. Registered as `UseExceptionHandler("/error")` and hidden from API Explorer (`[ApiExplorerSettings(IgnoreApi = true)]`). Accepts any HTTP method.
+        Returns 500 ProblemDetails whose `title` is the raw exception message (or fallback) and includes `traceId`. It has no `errorCodes`.
+      operationId: error
+      x-implementation-status: live
+      security: []
+      responses:
+        '500':
+          description: Unhandled exception.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: https://tools.ietf.org/html/rfc9110#section-15.6.1
+                title: An unexpected error occurred.
+                status: 500
+                traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Identity & Access]
+      summary: Refresh session (designed)
+      operationId: refreshSession
+      x-implementation-status: designed
+      x-design-use-case: RefreshSession
+      description: Designed endpoint. Rotates a refresh token and issues a new access/refresh token pair. Not implemented; returns 404 today.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshSessionRequest'
+      responses:
+        '200':
+          description: Tokens rotated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshSessionResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/auth/logout:
+    post:
+      tags: [Identity & Access]
+      summary: Logout / revoke session (designed)
+      operationId: revokeSession
+      x-implementation-status: designed
+      x-design-use-case: RevokeSession
+      description: Designed endpoint. Revokes the session identified by refresh token or current session. Not implemented.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeSessionRequest'
+      responses:
+        '200':
+          description: Session revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeSessionResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/me/roles/host:
+    post:
+      tags: [Identity & Access]
+      summary: Grant host role to current user (designed)
+      operationId: grantHostRole
+      x-implementation-status: designed
+      x-design-use-case: GrantHostRole
+      description: Designed endpoint. Grants HOST role to the authenticated guest. No body; identity comes from token. Not implemented.
+      responses:
+        '200':
+          description: Host role granted (or already present).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/me/guest-profile:
+    get:
+      tags: [Profiles]
+      summary: Get my guest profile (designed)
+      operationId: getMyGuestProfile
+      x-implementation-status: designed
+      responses:
+        '200':
+          description: Guest profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestProfileResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    put:
+      tags: [Profiles]
+      summary: Create or replace my guest profile (designed)
+      operationId: putMyGuestProfile
+      x-implementation-status: designed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestProfileRequest'
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestProfileResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/me/host-profile:
+    get:
+      tags: [Profiles]
+      summary: Get my host profile (designed)
+      operationId: getMyHostProfile
+      x-implementation-status: designed
+      responses:
+        '200':
+          description: Host profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostProfileResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    put:
+      tags: [Profiles]
+      summary: Create or replace my host profile (designed)
+      operationId: putMyHostProfile
+      x-implementation-status: designed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HostProfileRequest'
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostProfileResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/hosts/{hostId}:
+    get:
+      tags: [Profiles]
+      summary: Get public host profile (designed)
+      operationId: getHostPublicProfile
+      x-implementation-status: designed
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/HostId'
+      responses:
+        '200':
+          description: Public host profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HostProfileResponse'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus:
+    post:
+      tags: [Menus]
+      summary: Create menu (designed canonical form)
+      operationId: createMenuV1
+      x-implementation-status: designed
+      x-design-use-case: CreateMenu
+      description: Designed endpoint. Canonical menu creation where host comes from token and cuisine/course/dietary fields are caller-controlled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMenuRequestV1'
+      responses:
+        '200':
+          description: Menu created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResponseV1'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    get:
+      tags: [Menus]
+      summary: List my menus (designed)
+      operationId: listMyMenus
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Menus owned by caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuListResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}:
+    get:
+      tags: [Menus]
+      summary: Get menu (designed)
+      operationId: getMenu
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      responses:
+        '200':
+          description: Menu detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResponseV1'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/sections:
+    post:
+      tags: [Menus]
+      summary: Add menu section (designed)
+      operationId: addMenuSection
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMenuSectionRequest'
+      responses:
+        '200':
+          description: Updated menu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResponseV1'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/sections/{sectionId}:
+    put:
+      tags: [Menus]
+      summary: Update menu section (designed)
+      operationId: updateMenuSection
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+        - $ref: '#/components/parameters/SectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMenuSectionRequest'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    delete:
+      tags: [Menus]
+      summary: Remove menu section (designed)
+      operationId: removeMenuSection
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+        - $ref: '#/components/parameters/SectionId'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/sections/{sectionId}/items:
+    post:
+      tags: [Menus]
+      summary: Add menu item (designed)
+      operationId: addMenuItem
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+        - $ref: '#/components/parameters/SectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMenuItemRequest'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}:
+    put:
+      tags: [Menus]
+      summary: Update menu item (designed)
+      operationId: updateMenuItem
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+        - $ref: '#/components/parameters/SectionId'
+        - $ref: '#/components/parameters/ItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMenuItemRequest'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    delete:
+      tags: [Menus]
+      summary: Remove menu item (designed)
+      operationId: removeMenuItem
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+        - $ref: '#/components/parameters/SectionId'
+        - $ref: '#/components/parameters/ItemId'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/reorder:
+    post:
+      tags: [Menus]
+      summary: Reorder menu sections/items (designed)
+      operationId: reorderMenu
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderMenuRequest'
+      responses:
+        '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/activate:
+    post:
+      tags: [Menus]
+      summary: Activate menu (designed)
+      operationId: activateMenu
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      responses:
+        '200': { description: Activated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/archive:
+    post:
+      tags: [Menus]
+      summary: Archive menu (designed)
+      operationId: archiveMenu
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      responses:
+        '200': { description: Archived menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/menus/{menuId}/clone:
+    post:
+      tags: [Menus]
+      summary: Clone menu (designed)
+      operationId: cloneMenu
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/MenuId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloneMenuRequest'
+      responses:
+        '200': { description: Cloned menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/dinners:
+    post:
+      tags: [Dinners]
+      summary: Draft dinner (designed)
+      operationId: draftDinner
+      x-implementation-status: designed
+      x-design-use-case: DraftDinner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftDinnerRequest'
+      responses:
+        '200': { description: Dinner drafted., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/venue:
+    put:
+      tags: [Dinners]
+      summary: Set dinner venue (designed)
+      operationId: setDinnerVenue
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetDinnerVenueRequest'
+      responses:
+        '200': { description: Venue updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/schedule:
+    put:
+      tags: [Dinners]
+      summary: Set dinner schedule (designed)
+      operationId: setDinnerSchedule
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DinnerScheduleRequest'
+      responses:
+        '200': { description: Schedule updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/capacity-price:
+    put:
+      tags: [Dinners]
+      summary: Set dinner capacity and price (designed)
+      operationId: setDinnerCapacityAndPrice
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetDinnerCapacityPriceRequest'
+      responses:
+        '200': { description: Capacity/price updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/policies:
+    put:
+      tags: [Dinners]
+      summary: Set dinner policies (designed)
+      operationId: setDinnerPolicies
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetDinnerPoliciesRequest'
+      responses:
+        '200': { description: Policies updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/publish:
+    post:
+      tags: [Dinners]
+      summary: Publish dinner (designed)
+      operationId: publishDinner
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      responses:
+        '200': { description: Dinner published., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/close-booking:
+    post:
+      tags: [Dinners]
+      summary: Close dinner booking (designed)
+      operationId: closeDinnerBooking
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      responses:
+        '200': { description: Booking closed., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/reopen-booking:
+    post:
+      tags: [Dinners]
+      summary: Reopen dinner booking (designed)
+      operationId: reopenDinnerBooking
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      responses:
+        '200': { description: Booking reopened., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/cancel:
+    post:
+      tags: [Dinners]
+      summary: Cancel dinner (designed)
+      operationId: cancelDinner
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelDinnerRequest'
+      responses:
+        '200': { description: Dinner cancelled., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/complete:
+    post:
+      tags: [Dinners]
+      summary: Complete dinner (designed)
+      operationId: completeDinner
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      responses:
+        '200': { description: Dinner completed., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/host/dinners:
+    get:
+      tags: [Dinners]
+      summary: List my dinners (designed)
+      operationId: listHostDinners
+      x-implementation-status: designed
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/DinnerStatus' }
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Host dinners., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/bookings:
+    get:
+      tags: [Dinners]
+      summary: List bookings for a dinner (designed)
+      operationId: listDinnerBookings
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/DinnerId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Dinner bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/discovery/dinners:
+    get:
+      tags: [Discovery]
+      summary: Search published dinners (designed)
+      operationId: searchDinners
+      x-implementation-status: designed
+      security: []
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+        - { name: radiusKm, in: query, required: true, schema: { type: number, format: double, minimum: 0 } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: slots, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: maxPrice, in: query, schema: { type: integer, minimum: 0, description: Minor units. } }
+        - { name: dietary, in: query, schema: { type: string, description: Comma-separated dietary tags. } }
+        - { name: minRating, in: query, schema: { type: number, format: double, minimum: 1, maximum: 5 } }
+        - { name: sort, in: query, schema: { type: string, enum: [distance, startAt], default: distance } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Search results., content: { application/json: { schema: { $ref: '#/components/schemas/SearchDinnersResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}:
+    get:
+      tags: [Discovery]
+      summary: Get dinner details (designed)
+      operationId: getDinnerDetails
+      x-implementation-status: designed
+      security: []
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      responses:
+        '200': { description: Dinner details (public area only)., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerDetailsResponse' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/dinners/{id}/quotes:
+    post:
+      tags: [Booking & Billing]
+      summary: Get booking quote (designed)
+      operationId: getBookingQuote
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/DinnerId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+      responses:
+        '200': { description: Quote., content: { application/json: { schema: { $ref: '#/components/schemas/QuoteResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings:
+    post:
+      tags: [Booking & Billing]
+      summary: Request booking (designed)
+      operationId: requestBooking
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestBookingRequest'
+      responses:
+        '200': { description: Booking requested., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/me/bookings:
+    get:
+      tags: [Booking & Billing]
+      summary: List my bookings (designed)
+      operationId: listMyBookings
+      x-implementation-status: designed
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/BookingStatus' }
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: My bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings/{id}:
+    get:
+      tags: [Booking & Billing]
+      summary: Get booking (designed)
+      operationId: getBooking
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      responses:
+        '200': { description: Booking detail., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings/{id}/cancel:
+    post:
+      tags: [Booking & Billing]
+      summary: Cancel booking as guest (designed)
+      operationId: cancelBookingByGuest
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelBookingRequest'
+      responses:
+        '200': { description: Booking cancelled., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings/{id}/approve:
+    post:
+      tags: [Booking & Billing]
+      summary: Approve booking (designed)
+      operationId: approveBooking
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingDecisionRequest'
+      responses:
+        '200': { description: Booking approved., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings/{id}/reject:
+    post:
+      tags: [Booking & Billing]
+      summary: Reject booking (designed)
+      operationId: rejectBooking
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingDecisionRequest'
+      responses:
+        '200': { description: Booking rejected., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/bookings/{id}/no-show:
+    post:
+      tags: [Booking & Billing]
+      summary: Record no-show (designed)
+      operationId: recordNoShow
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/BookingId' }]
+      responses:
+        '200': { description: No-show recorded., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/me/review-opportunities:
+    get:
+      tags: [Reviews & Ratings]
+      summary: List my review opportunities (designed)
+      operationId: listMyReviewOpportunities
+      x-implementation-status: designed
+      responses:
+        '200': { description: Review opportunities., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewOpportunityListResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/reviews:
+    get:
+      tags: [Reviews & Ratings]
+      summary: List reviews for a subject (designed)
+      operationId: listReviews
+      x-implementation-status: designed
+      security: []
+      description: "Design sketch: GET /api/v1/reviews?subjectType=&subjectId=."
+      parameters:
+        - $ref: '#/components/parameters/SubjectTypeQuery'
+        - $ref: '#/components/parameters/SubjectIdQuery'
+        - { name: status, in: query, schema: { type: string, enum: [PUBLISHED, HIDDEN], default: PUBLISHED } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Reviews., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewListResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+    post:
+      tags: [Reviews & Ratings]
+      summary: Submit review (designed)
+      operationId: submitReview
+      x-implementation-status: designed
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitReviewRequest'
+      responses:
+        '200': { description: Review submitted., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/reviews/{id}:
+    put:
+      tags: [Reviews & Ratings]
+      summary: Edit review (designed)
+      operationId: editReview
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/ReviewId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditReviewRequest'
+      responses:
+        '200': { description: Review edited., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/reviews/{id}/reply:
+    post:
+      tags: [Reviews & Ratings]
+      summary: Reply to review (designed)
+      operationId: replyToReview
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/ReviewId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyToReviewRequest'
+      responses:
+        '200': { description: Reply added., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/reviews/{id}/report:
+    post:
+      tags: [Reviews & Ratings]
+      summary: Report review (designed)
+      operationId: reportReview
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/ReviewId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportReviewRequest'
+      responses:
+        '200': { description: Review reported., content: { application/json: { schema: { $ref: '#/components/schemas/ReportReviewResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/ratings/{subjectType}/{subjectId}:
+    get:
+      tags: [Reviews & Ratings]
+      summary: Get rating summary (designed)
+      operationId: getRatingSummary
+      x-implementation-status: designed
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SubjectType'
+        - $ref: '#/components/parameters/SubjectId'
+      responses:
+        '200': { description: Rating summary., content: { application/json: { schema: { $ref: '#/components/schemas/RatingSummaryResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+
+  /api/v1/admin/users/{id}/suspend:
+    post:
+      tags: [Admin]
+      summary: Suspend user (designed)
+      operationId: suspendUser
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200': { description: User suspended., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/users/{id}/reinstate:
+    post:
+      tags: [Admin]
+      summary: Reinstate user (designed)
+      operationId: reinstateUser
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      responses:
+        '200': { description: User reinstated., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/reviews/{id}/hide:
+    post:
+      tags: [Admin]
+      summary: Hide review (designed)
+      operationId: hideReview
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/ReviewId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReasonRequest'
+      responses:
+        '200': { description: Review hidden., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/reviews/{id}/restore:
+    post:
+      tags: [Admin]
+      summary: Restore review (designed)
+      operationId: restoreReview
+      x-implementation-status: designed
+      parameters: [{ $ref: '#/components/parameters/ReviewId' }]
+      responses:
+        '200': { description: Review restored., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "JWT issued by /auth/register or /auth/login. Send as `Authorization: Bearer <token>`."
+  parameters:
+    HostId:
+      name: hostId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+      description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+    MenuId:
+      name: menuId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SectionId:
+      name: sectionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DinnerId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    BookingId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ReviewId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SubjectType:
+      name: subjectType
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ReviewSubjectType' }
+    SubjectId:
+      name: subjectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SubjectTypeQuery:
+      name: subjectType
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/ReviewSubjectType' }
+    SubjectIdQuery:
+      name: subjectId
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, nullable: true }
+    FromDate:
+      name: from
+      in: query
+      schema: { type: string, format: date-time }
+    ToDate:
+      name: to
+      in: query
+      schema: { type: string, format: date-time }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+      description: Required by the domain model for mutating designed endpoints; ignored by live endpoints.
+  responses:
+    ValidationError:
+      description: Validation failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ValidationProblemDetails'
+    Unauthorized:
+      description: Missing or invalid bearer token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Authenticated but not authorized.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Resource not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Domain conflict / invariant violation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    InternalServerError:
+      description: Unexpected server error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ProblemDetails:
+      type: object
+      description: RFC 9457 problem details as produced by BlaBlaDinnerProblemDetailsFactory.
+      properties:
+        type: { type: string, format: uri, nullable: true }
+        title: { type: string, nullable: true, description: "Human-readable title; for domain errors this is Error.Description. For /error this may be the raw exception message." }
+        status: { type: integer, nullable: true }
+        detail: { type: string, nullable: true }
+        instance: { type: string, nullable: true }
+        traceId: { type: string, description: "Always present. From Activity.Current.Id or HttpContext.TraceIdentifier." }
+        errorCodes:
+          type: array
+          items: { type: string }
+          description: Present for non-validation domain failures; values are domain Error.Code strings.
+      additionalProperties: true
+    ValidationProblemDetails:
+      allOf:
+        - $ref: '#/components/schemas/ProblemDetails'
+        - type: object
+          properties:
+            errors:
+              type: object
+              additionalProperties:
+                type: array
+                items: { type: string }
+              description: "Keys are property names (FluentValidation) or domain error codes (e.g. Auth.InvalidCredentials, Menu.SectionLimit). Values are descriptions."
+    RegisterRequest:
+      type: object
+      required: [firstName, lastName, email, password]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+    AuthenticationResponse:
+      type: object
+      required: [id, email, roles, token]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        roles:
+          type: array
+          items: { type: string, enum: [GUEST, HOST, ADMIN] }
+        token: { type: string, description: JWT bearer token. }
+    RefreshSessionRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    RefreshSessionResponse:
+      allOf:
+        - $ref: '#/components/schemas/AuthenticationResponse'
+        - type: object
+          properties:
+            refreshToken: { type: string }
+            expiresAt: { type: string, format: date-time }
+    RevokeSessionRequest:
+      type: object
+      properties:
+        refreshToken: { type: string, description: Refresh token of session to revoke (alternative to using token jti). }
+        all: { type: boolean, description: Revoke all sessions when true (optional extension). }
+    RevokeSessionResponse:
+      type: object
+      required: [revoked]
+      properties:
+        revoked: { type: boolean }
+    CreateMenuRequest:
+      type: object
+      description: Live request shape for POST /hosts/{hostId}/menus.
+      required: [name, description, sections]
+      properties:
+        name: { type: string, minLength: 3, maxLength: 80 }
+        description: { type: string }
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/MenuSectionRequest' }
+    MenuSectionRequest:
+      type: object
+      required: [name, description, items]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MenuItemRequest' }
+    MenuItemRequest:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string }
+        description: { type: string }
+    MenuResponse:
+      type: object
+      description: Live response shape. `items` contains sections (legacy name). Cuisine is always UNKNOWN and status DRAFT for the live create endpoint.
+      required: [id, name, description, cuisine, status, items, hostId, createdDateTime, updatedDateTime]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        cuisine: { type: string, example: UNKNOWN }
+        status: { type: string, example: DRAFT }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuSectionResponse' }
+        hostId: { type: string }
+        createdDateTime: { type: string, format: date-time }
+        updatedDateTime: { type: string, format: date-time }
+    MenuSectionResponse:
+      type: object
+      required: [id, name, description, items]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuItemResponse' }
+    MenuItemResponse:
+      type: object
+      required: [id, name, description]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+    CreateMenuRequestV1:
+      type: object
+      description: Designed canonical create-menu request.
+      required: [title, sections]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 80 }
+        description: { type: string }
+        cuisine: { type: string }
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/MenuSectionV1' }
+    MenuSectionV1:
+      type: object
+      required: [name, courseType, items]
+      properties:
+        name: { type: string }
+        courseType: { $ref: '#/components/schemas/CourseType' }
+        description: { type: string }
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/MenuItemV1' }
+    MenuItemV1:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        dietaryTags:
+          type: array
+          items: { type: string }
+        allergens:
+          type: array
+          items: { type: string }
+        spiceLevel: { $ref: '#/components/schemas/SpiceLevel' }
+    MenuResponseV1:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        hostId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        cuisine: { type: string }
+        status: { $ref: '#/components/schemas/MenuStatus' }
+        version: { type: integer, minimum: 1 }
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/MenuSectionResponseV1' }
+    MenuSectionResponseV1:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        courseType: { $ref: '#/components/schemas/CourseType' }
+        description: { type: string }
+        displayOrder: { type: integer, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuItemResponseV1' }
+    MenuItemResponseV1:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        dietaryTags: { type: array, items: { type: string } }
+        allergens: { type: array, items: { type: string } }
+        spiceLevel: { $ref: '#/components/schemas/SpiceLevel' }
+        displayOrder: { type: integer, minimum: 1 }
+    MenuListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuResponseV1' }
+        page: { $ref: '#/components/schemas/Page' }
+    AddMenuSectionRequest:
+      $ref: '#/components/schemas/MenuSectionV1'
+    UpdateMenuSectionRequest:
+      type: object
+      properties:
+        name: { type: string }
+        courseType: { $ref: '#/components/schemas/CourseType' }
+        description: { type: string }
+        displayOrder: { type: integer, minimum: 1 }
+    AddMenuItemRequest:
+      $ref: '#/components/schemas/MenuItemV1'
+    UpdateMenuItemRequest:
+      allOf:
+        - $ref: '#/components/schemas/MenuItemV1'
+        - type: object
+          properties:
+            displayOrder: { type: integer, minimum: 1 }
+    ReorderMenuRequest:
+      type: object
+      properties:
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              sectionId: { type: string, format: uuid }
+              displayOrder: { type: integer, minimum: 1 }
+              items:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    itemId: { type: string, format: uuid }
+                    displayOrder: { type: integer, minimum: 1 }
+    CloneMenuRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 80 }
+    CourseType:
+      type: string
+      enum: [STARTER, MAIN, DESSERT, BEVERAGE, OTHER]
+    SpiceLevel:
+      type: string
+      enum: [NONE, MILD, MEDIUM, HOT]
+    MenuStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, ARCHIVED]
+    GuestProfileRequest:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 50 }
+        bio: { type: string, maxLength: 1000 }
+        dietaryPreferences: { type: array, items: { type: string } }
+        allergies: { type: array, items: { type: string } }
+        homeBase: { $ref: '#/components/schemas/HomeBase' }
+    GuestProfileResponse:
+      allOf:
+        - $ref: '#/components/schemas/GuestProfileRequest'
+        - type: object
+          properties:
+            guestId: { type: string, format: uuid }
+            reliabilityStats: { $ref: '#/components/schemas/ReliabilityStats' }
+            rating: { $ref: '#/components/schemas/RatingSnapshot' }
+    HostProfileRequest:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 2, maxLength: 50 }
+        bio: { type: string, maxLength: 1000 }
+        languages: { type: array, items: { type: string } }
+        cuisines: { type: array, items: { type: string } }
+        homeBase: { $ref: '#/components/schemas/HomeBase' }
+    HostProfileResponse:
+      allOf:
+        - $ref: '#/components/schemas/HostProfileRequest'
+        - type: object
+          properties:
+            hostId: { type: string, format: uuid }
+            verificationStatus: { type: string, enum: [UNVERIFIED, VERIFIED, REVOKED] }
+            rating: { $ref: '#/components/schemas/RatingSnapshot' }
+    HomeBase:
+      type: object
+      properties:
+        locality: { type: string }
+        city: { type: string }
+        region: { type: string }
+        countryCode: { type: string, minLength: 2, maxLength: 2 }
+    ReliabilityStats:
+      type: object
+      properties:
+        completedBookings: { type: integer, minimum: 0 }
+        lateCancellations: { type: integer, minimum: 0 }
+        noShows: { type: integer, minimum: 0 }
+    RatingSnapshot:
+      type: object
+      properties:
+        average: { type: number, format: double }
+        count: { type: integer, minimum: 0 }
+    DraftDinnerRequest:
+      type: object
+      required: [menuId, title, schedule, capacity, pricePerSlot, bookingPolicy, cancellationPolicy]
+      properties:
+        menuId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        schedule: { $ref: '#/components/schemas/DinnerScheduleRequest' }
+        capacity: { $ref: '#/components/schemas/Capacity' }
+        pricePerSlot: { $ref: '#/components/schemas/Money' }
+        bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+    DinnerScheduleRequest:
+      type: object
+      required: [startAt, endAt, timeZone, bookingClosesAt]
+      properties:
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        timeZone: { type: string, example: Asia/Kolkata }
+        bookingClosesAt: { type: string, format: date-time }
+    Capacity:
+      type: object
+      required: [totalSlots, minSlotsPerBooking, maxSlotsPerBooking]
+      properties:
+        totalSlots: { type: integer, minimum: 1 }
+        minSlotsPerBooking: { type: integer, minimum: 1 }
+        maxSlotsPerBooking: { type: integer, minimum: 1 }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, minimum: 0, description: Minor units. }
+        currency: { type: string, minLength: 3, maxLength: 3, example: INR }
+    BookingPolicy:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
+        approvalTimeoutHours: { type: integer, minimum: 1 }
+    CancellationPolicy:
+      type: object
+      required: [type, freeCancellationHoursBeforeStart]
+      properties:
+        type: { type: string, enum: [FLEXIBLE, MODERATE, STRICT] }
+        freeCancellationHoursBeforeStart: { type: integer, minimum: 0 }
+    SetDinnerVenueRequest:
+      type: object
+      required: [address, geoPoint, publicArea]
+      properties:
+        address: { $ref: '#/components/schemas/Address' }
+        geoPoint: { $ref: '#/components/schemas/GeoPoint' }
+        publicArea: { $ref: '#/components/schemas/PublicArea' }
+        accessNotes: { type: string }
+    Address:
+      type: object
+      required: [line1, locality, city, region, postalCode, countryCode]
+      properties:
+        line1: { type: string }
+        line2: { type: string, nullable: true }
+        locality: { type: string }
+        city: { type: string }
+        region: { type: string }
+        postalCode: { type: string }
+        countryCode: { type: string }
+    GeoPoint:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        longitude: { type: number, format: double, minimum: -180, maximum: 180 }
+    PublicArea:
+      type: object
+      required: [locality, approximatePoint, radiusMeters]
+      properties:
+        locality: { type: string }
+        approximatePoint: { $ref: '#/components/schemas/GeoPoint' }
+        radiusMeters: { type: integer, minimum: 0 }
+    SetDinnerCapacityPriceRequest:
+      type: object
+      required: [totalSlots, minSlotsPerBooking, maxSlotsPerBooking, pricePerSlot]
+      properties:
+        totalSlots: { type: integer, minimum: 1 }
+        minSlotsPerBooking: { type: integer, minimum: 1 }
+        maxSlotsPerBooking: { type: integer, minimum: 1 }
+        pricePerSlot: { $ref: '#/components/schemas/Money' }
+    SetDinnerPoliciesRequest:
+      type: object
+      properties:
+        bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+        houseRules: { type: array, items: { type: string } }
+        dietaryTags: { type: array, items: { type: string } }
+        cuisineTags: { type: array, items: { type: string } }
+    CancelDinnerRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    DinnerResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        hostId: { type: string, format: uuid }
+        menuId: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        status: { $ref: '#/components/schemas/DinnerStatus' }
+        version: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        timeZone: { type: string }
+        bookingClosesAt: { type: string, format: date-time }
+        capacity: { $ref: '#/components/schemas/Capacity' }
+        availableSlots: { type: integer, minimum: 0 }
+        pricePerSlot: { $ref: '#/components/schemas/Money' }
+        pricingVersion: { type: integer }
+        bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+        publicArea: { $ref: '#/components/schemas/PublicArea' }
+    DinnerStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, BOOKING_CLOSED, COMPLETED, CANCELLED]
+    DinnerListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DinnerResponse' } }
+        page: { $ref: '#/components/schemas/Page' }
+    SearchDinnersResponse:
+      type: object
+      properties:
+        query:
+          type: object
+          properties:
+            point: { $ref: '#/components/schemas/GeoPoint' }
+            radiusKm: { type: number }
+            requiredSlots: { type: integer }
+            sort: { type: string }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/DinnerSearchResult' }
+        page: { $ref: '#/components/schemas/Page' }
+    DinnerSearchResult:
+      type: object
+      properties:
+        dinnerId: { type: string, format: uuid }
+        title: { type: string }
+        distanceMeters: { type: integer }
+        publicArea: { $ref: '#/components/schemas/PublicArea' }
+        startAt: { type: string, format: date-time }
+        timeZone: { type: string }
+        pricePerSlot: { $ref: '#/components/schemas/Money' }
+        availableSlots: { type: integer }
+        bookingMode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
+        cuisineTags: { type: array, items: { type: string } }
+        dietaryTags: { type: array, items: { type: string } }
+        host: { $ref: '#/components/schemas/HostSummary' }
+        dinnerRating: { $ref: '#/components/schemas/RatingSnapshot' }
+        menuRating: { $ref: '#/components/schemas/RatingSnapshot' }
+    HostSummary:
+      type: object
+      properties:
+        hostId: { type: string, format: uuid }
+        displayName: { type: string }
+        rating: { $ref: '#/components/schemas/RatingSnapshot' }
+        verified: { type: boolean }
+    DinnerDetailsResponse:
+      allOf:
+        - $ref: '#/components/schemas/DinnerSearchResult'
+        - type: object
+          properties:
+            description: { type: string }
+            endAt: { type: string, format: date-time }
+            bookingClosesAt: { type: string, format: date-time }
+            capacity: { $ref: '#/components/schemas/Capacity' }
+            pricingVersion: { type: integer }
+            cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+            hostId: { type: string, format: uuid }
+            menuId: { type: string, format: uuid }
+            rating: { $ref: '#/components/schemas/RatingSnapshot' }
+    QuoteRequest:
+      type: object
+      required: [slots]
+      properties:
+        slots: { type: integer, minimum: 1 }
+    QuoteResponse:
+      type: object
+      properties:
+        quoteId: { type: string, format: uuid }
+        dinnerId: { type: string, format: uuid }
+        slots: { type: integer }
+        availability:
+          type: object
+          properties:
+            availableSlots: { type: integer }
+            bookable: { type: boolean }
+            reason: { type: string, nullable: true }
+        pricingVersion: { type: integer }
+        bill: { $ref: '#/components/schemas/Bill' }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+        issuedAt: { type: string, format: date-time }
+        validUntil: { type: string, format: date-time }
+    Bill:
+      type: object
+      properties:
+        currency: { type: string }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/BillLine' }
+        subtotal: { $ref: '#/components/schemas/Money' }
+        platformFee: { $ref: '#/components/schemas/Money' }
+        tax: { $ref: '#/components/schemas/Money' }
+        total: { $ref: '#/components/schemas/Money' }
+        paymentMode: { type: string, enum: [PAY_ON_ARRIVAL] }
+    BillLine:
+      type: object
+      properties:
+        code: { type: string, enum: [SEAT, PLATFORM_FEE, TAX, TOTAL] }
+        description: { type: string }
+        quantity: { type: integer }
+        unitAmount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+        rate: { type: number, nullable: true }
+        amount: { $ref: '#/components/schemas/Money' }
+    RequestBookingRequest:
+      type: object
+      required: [dinnerId, slots, quotedPricingVersion]
+      properties:
+        dinnerId: { type: string, format: uuid }
+        slots: { type: integer, minimum: 1 }
+        quotedPricingVersion: { type: integer, minimum: 1 }
+        attendees:
+          type: array
+          items: { $ref: '#/components/schemas/AttendeeRequest' }
+        guestNote: { type: string }
+    AttendeeRequest:
+      type: object
+      required: [displayName, isPrimary]
+      properties:
+        displayName: { type: string }
+        dietaryNote: { type: string, nullable: true }
+        isPrimary: { type: boolean }
+    BookingResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        dinnerId: { type: string, format: uuid }
+        hostId: { type: string, format: uuid }
+        guestId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        version: { type: integer }
+        slots: { type: integer }
+        attendees:
+          type: array
+          items: { $ref: '#/components/schemas/AttendeeRequest' }
+        bill: { $ref: '#/components/schemas/Bill' }
+        bookingMode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
+        dinnerTiming:
+          type: object
+          properties:
+            startAt: { type: string, format: date-time }
+            timeZone: { type: string }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+        approvalDeadline: { type: string, format: date-time, nullable: true }
+        decision: { $ref: '#/components/schemas/Decision' }
+        cancellation: { $ref: '#/components/schemas/CancellationInfo' }
+        guestNote: { type: string, nullable: true }
+    BookingStatus:
+      type: string
+      enum: [REQUESTED, PENDING_HOST_APPROVAL, CONFIRMED, REJECTED, EXPIRED, CANCELLED_BY_GUEST, CANCELLED_BY_HOST, NO_SHOW, COMPLETED]
+    Decision:
+      type: object
+      nullable: true
+      properties:
+        decidedAt: { type: string, format: date-time }
+        decidedBy: { type: string, format: uuid }
+        reason: { type: string, nullable: true }
+    CancellationInfo:
+      type: object
+      nullable: true
+      properties:
+        cancelledAt: { type: string, format: date-time }
+        cancelledBy: { type: string, format: uuid }
+        reason: { type: string, nullable: true }
+        late: { type: boolean }
+    BookingListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/BookingResponse' } }
+        page: { $ref: '#/components/schemas/Page' }
+    CancelBookingRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    BookingDecisionRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    ReviewOpportunityListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewOpportunity' }
+    ReviewOpportunity:
+      type: object
+      properties:
+        bookingId: { type: string, format: uuid }
+        reviewWindow:
+          type: object
+          properties:
+            opensAt: { type: string, format: date-time }
+            closesAt: { type: string, format: date-time }
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewSlot' }
+    ReviewSlot:
+      type: object
+      properties:
+        slotId: { type: string, format: uuid }
+        reviewer:
+          type: object
+          properties:
+            userId: { type: string, format: uuid }
+            role: { type: string, enum: [GUEST, HOST] }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        status: { type: string, enum: [OPEN, COMPLETED, EXPIRED] }
+        reviewId: { type: string, format: uuid, nullable: true }
+    SubjectRef:
+      type: object
+      required: [type, id]
+      properties:
+        type: { $ref: '#/components/schemas/ReviewSubjectType' }
+        id: { type: string, format: uuid }
+    ReviewSubjectType:
+      type: string
+      enum: [DINNER, HOST, MENU, GUEST]
+    SubmitReviewRequest:
+      type: object
+      required: [bookingId, subject, overall, body]
+      properties:
+        bookingId: { type: string, format: uuid }
+        slotId: { type: string, format: uuid, description: Optional but recommended to bind to a specific review slot. }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        overall: { type: integer, minimum: 1, maximum: 5 }
+        criteria:
+          type: array
+          items: { $ref: '#/components/schemas/CriterionScore' }
+        title: { type: string }
+        body: { type: string, maxLength: 2000 }
+    CriterionScore:
+      type: object
+      required: [criterion, score]
+      properties:
+        criterion: { type: string, description: "DINNER: FOOD|AMBIENCE|VALUE; HOST: HOSPITALITY|COMMUNICATION|CLEANLINESS; MENU: TASTE|VARIETY|ACCURACY; GUEST: RESPECT|PUNCTUALITY|COMMUNICATION" }
+        score: { type: integer, minimum: 1, maximum: 5 }
+    EditReviewRequest:
+      type: object
+      required: [overall, body]
+      properties:
+        overall: { type: integer, minimum: 1, maximum: 5 }
+        criteria:
+          type: array
+          items: { $ref: '#/components/schemas/CriterionScore' }
+        title: { type: string }
+        body: { type: string, maxLength: 2000 }
+    ReviewResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        overall: { type: integer }
+        criteria:
+          type: array
+          items: { $ref: '#/components/schemas/CriterionScore' }
+        title: { type: string, nullable: true }
+        body: { type: string }
+        status: { type: string, enum: [PUBLISHED, HIDDEN] }
+        version: { type: integer }
+        reply:
+          type: object
+          nullable: true
+          properties:
+            body: { type: string }
+            repliedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    ReplyToReviewRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, maxLength: 2000 }
+    ReportReviewRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }
+    ReportReviewResponse:
+      type: object
+      properties:
+        reviewId: { type: string, format: uuid }
+        reported: { type: boolean }
+    RatingSummaryResponse:
+      type: object
+      properties:
+        subject: { $ref: '#/components/schemas/SubjectRef' }
+        count: { type: integer, minimum: 0 }
+        average: { type: number, format: double }
+        distribution:
+          type: object
+          properties:
+            '1': { type: integer, minimum: 0 }
+            '2': { type: integer, minimum: 0 }
+            '3': { type: integer, minimum: 0 }
+            '4': { type: integer, minimum: 0 }
+            '5': { type: integer, minimum: 0 }
+    ReviewListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ReviewResponse' } }
+        page: { $ref: '#/components/schemas/Page' }
+    AdminReasonRequest:
+      type: object
+      properties:
+        reason: { type: string }
+    AdminUserStatusResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, SUSPENDED] }
+    AdminReviewStatusResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PUBLISHED, HIDDEN] }
+    Page:
+      type: object
+      properties:
+        nextCursor: { type: string, nullable: true }
+        limit: { type: integer }

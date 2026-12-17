@@ -55,6 +55,8 @@ dotnet ef database update --project Src/BlaBlaDinner.Infrastructure --startup-pr
 - `POST /auth/login`
 - `POST /hosts/{hostId}/menus` (requires JWT)
 
+Full request/response and error documentation: [`Docs/Api/README.md`](Docs/Api/README.md).
+
 ## Notes
 
 - The solution uses MediatR + FluentValidation for application use cases.
