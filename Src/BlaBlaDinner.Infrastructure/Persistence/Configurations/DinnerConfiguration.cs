@@ -110,6 +110,8 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
 
         builder.ComplexProperty(dinner => dinner.Venue!, venue =>
         {
+            // Venue is optional on drafts; discriminator lets EF distinguish null vs. an empty complex value.
+            venue.HasDiscriminator();
             venue.ComplexProperty(value => value.Address, address =>
             {
                 address.Property(value => value.Line1)
@@ -220,7 +222,8 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .IsRequired()
             .HasField("_houseRules")
             .UsePropertyAccessMode(PropertyAccessMode.Field)
-            .HasConversion(rules => rules.ToArray(), values => values.ToArray());
+            .HasConversion(rules => rules.ToArray(), values => values.ToArray())
+            .Metadata.SetValueComparer(CollectionComparers.For<string>());
 
         builder.Property(dinner => dinner.DietaryTags)
             .HasColumnName("DietaryTags")
@@ -230,7 +233,8 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Name).ToArray(),
-                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray());
+                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray())
+            .Metadata.SetValueComparer(CollectionComparers.For<DietaryTag>());
 
         builder.Property(dinner => dinner.CuisineTags)
             .HasColumnName("CuisineTags")
@@ -240,7 +244,8 @@ public sealed class DinnerConfiguration : IEntityTypeConfiguration<Dinner>
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Value).ToArray(),
-                values => values.Select(CuisineTag.Rehydrate).ToArray());
+                values => values.Select(CuisineTag.Rehydrate).ToArray())
+            .Metadata.SetValueComparer(CollectionComparers.For<CuisineTag>());
 
         // Optimistic concurrency for SaveAsync(dinner, expectedVersion).
         builder.Property(dinner => dinner.Version)

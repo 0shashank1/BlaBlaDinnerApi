@@ -18,6 +18,8 @@ x86/
 *.sln.docstates
 *.rsuser
 
+.obsidian
+
 # .NET
 project.lock.json
 project.fragment.lock.json

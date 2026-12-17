@@ -6,8 +6,8 @@ set -Eeuo pipefail
 # Project paths
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-INFRA_PROJECT="$ROOT_DIR/BlaBlaDinner.Infrastructure/BlaBlaDinner.Infrastructure.csproj"
-API_PROJECT="$ROOT_DIR/BlaBlaDinner.Api/BlaBlaDinner.Api.csproj"
+INFRA_PROJECT="$ROOT_DIR/Src/BlaBlaDinner.Infrastructure/BlaBlaDinner.Infrastructure.csproj"
+API_PROJECT="$ROOT_DIR/Src/BlaBlaDinner.Api/BlaBlaDinner.Api.csproj"
 
 MIGRATION_NAME="${1:-InitialCreate}"
 

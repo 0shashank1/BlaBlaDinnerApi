@@ -140,14 +140,16 @@ public sealed class MenuConfiguration : IEntityTypeConfiguration<Menu>
                     .IsRequired()
                     .HasConversion(
                         tags => tags.Select(tag => tag.Name).ToArray(),
-                        names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray());
+                        names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray())
+                    .Metadata.SetValueComparer(CollectionComparers.For<DietaryTag>());
 
                 items.Property(item => item.Allergens)
                     .HasColumnName("Allergens")
                     .IsRequired()
                     .HasConversion(
                         allergens => allergens.Select(allergen => allergen.Name).ToArray(),
-                        names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToArray());
+                        names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToArray())
+                    .Metadata.SetValueComparer(CollectionComparers.For<Allergen>());
 
                 items.Property(item => item.SpiceLevel)
                     .HasColumnName("SpiceLevel")

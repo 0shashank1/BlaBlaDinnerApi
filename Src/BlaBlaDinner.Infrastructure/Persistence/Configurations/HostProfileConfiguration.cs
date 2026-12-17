@@ -121,7 +121,8 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 languages => languages.Select(language => language.Value).ToArray(),
-                values => values.Select(LanguageCode.Rehydrate).ToArray());
+                values => values.Select(LanguageCode.Rehydrate).ToArray())
+            .Metadata.SetValueComparer(CollectionComparers.For<LanguageCode>());
 
         builder.Property(profile => profile.CuisineSpecialties)
             .HasColumnName("CuisineSpecialties")
@@ -130,7 +131,8 @@ public sealed class HostProfileConfiguration : IEntityTypeConfiguration<HostProf
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Value).ToArray(),
-                values => values.Select(CuisineTag.Rehydrate).ToArray());
+                values => values.Select(CuisineTag.Rehydrate).ToArray())
+            .Metadata.SetValueComparer(CollectionComparers.For<CuisineTag>());
 
         // Optimistic concurrency for SaveAsync(profile, expectedVersion).
         builder.Property(profile => profile.Version)
