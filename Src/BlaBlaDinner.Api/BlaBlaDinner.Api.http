@@ -3,7 +3,7 @@
 @password = password1
 
 ### Register
-POST {{BlaBlaDinner.Api_HostAddress}}/auth/register
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/register
 Content-Type: application/json
 
 {
@@ -15,7 +15,7 @@ Content-Type: application/json
 }
 
 ### Login
-POST {{BlaBlaDinner.Api_HostAddress}}/auth/login
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/login
 Content-Type: application/json
 
 {
@@ -25,7 +25,7 @@ Content-Type: application/json
 }
 
 ### Refresh (set @token and @refreshToken from a login response)
-POST {{BlaBlaDinner.Api_HostAddress}}/auth/refresh
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/refresh
 Content-Type: application/json
 Authorization: Bearer {{token}}
 
@@ -34,7 +34,7 @@ Authorization: Bearer {{token}}
 }
 
 ### Logout
-POST {{BlaBlaDinner.Api_HostAddress}}/auth/logout
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/logout
 Content-Type: application/json
 Authorization: Bearer {{token}}
 

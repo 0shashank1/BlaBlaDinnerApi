@@ -3,14 +3,14 @@
 Controller: `Src/BlaBlaDinner.Api/Controllers/AuthenticationController.cs`
 Contracts: `Src/BlaBlaDinner.Contracts/Authentication/`
 
-All routes are under `/auth`.
+All routes are under `/api/v1/auth` (URL-segment API version `1.0`). Unversioned paths such as `/auth/login` return `404`.
 
 | Route | Auth | Purpose |
 |---|---|---|
-| `POST /auth/register` | anonymous | create account + guest profile, start a session, issue token pair |
-| `POST /auth/login` | anonymous | authenticate, start a session, issue token pair |
-| `POST /auth/refresh` | bearer token | rotate the refresh token and issue a new token pair |
-| `POST /auth/logout` | bearer token | revoke one session or all sessions |
+| `POST /api/v1/auth/register` | anonymous | create account + guest profile, start a session, issue token pair |
+| `POST /api/v1/auth/login` | anonymous | authenticate, start a session, issue token pair |
+| `POST /api/v1/auth/refresh` | bearer token | rotate the refresh token and issue a new token pair |
+| `POST /api/v1/auth/logout` | bearer token | revoke one session or all sessions |
 
 `register` and `login` carry `[AllowAnonymous]`. `refresh` and `logout` inherit `[Authorize]` from `ApiController`: the user id comes from the JWT `sub` claim, never from the request body.
 
@@ -44,7 +44,9 @@ The JWT carries `sub`, `email`, `jti` (the session id), and role claims. Only th
 
 ---
 
-## `POST /auth/register`
+<a id="post-apiv1authregister"></a>
+
+## `POST /api/v1/auth/register`
 
 Creates an `ACTIVE` `UserAccount` with role `GUEST`, a `GuestProfile` whose display name is `firstName + " " + lastName`, a seven-day session, and a signed token pair.
 
@@ -79,7 +81,9 @@ Creates an `ACTIVE` `UserAccount` with role `GUEST`, a `GuestProfile` whose disp
 
 ---
 
-## `POST /auth/login`
+<a id="post-apiv1authlogin"></a>
+
+## `POST /api/v1/auth/login`
 
 Verifies credentials through `IPasswordHasher`, records failures/lockout via `UserAccount.Authenticate`, starts a new session, and returns a token pair.
 
@@ -104,7 +108,9 @@ Unknown accounts and wrong passwords both return `Auth.InvalidCredentials` (400)
 
 ---
 
-## `POST /auth/refresh`
+<a id="post-apiv1authrefresh"></a>
+
+## `POST /api/v1/auth/refresh`
 
 Requires `Authorization: Bearer <token>` and a refresh token in the body. The access token provides the user id; the refresh token embeds the session id. Tokens rotate on every successful refresh.
 
@@ -129,7 +135,9 @@ A reused rotated token still validates cryptographically, but its session is alr
 
 ---
 
-## `POST /auth/logout`
+<a id="post-apiv1authlogout"></a>
+
+## `POST /api/v1/auth/logout`
 
 Requires `Authorization: Bearer <token>` and a refresh token in the body.
 

@@ -51,11 +51,15 @@ dotnet ef database update --project Src/BlaBlaDinner.Infrastructure --startup-pr
 
 ## API Endpoints
 
-- `POST /auth/register`
-- `POST /auth/login`
-- `POST /auth/refresh` (requires JWT)
-- `POST /auth/logout` (requires JWT)
-- `POST /hosts/{hostId}/menus` (requires JWT)
+URL-segment versioning is enabled; current routes are version `1.0`:
+
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh` (requires JWT)
+- `POST /api/v1/auth/logout` (requires JWT)
+- `POST /api/v1/hosts/{hostId}/menus` (requires JWT)
+
+Unversioned routes return `404`; responses include `api-supported-versions: 1.0`.
 
 Full request/response and error documentation: [`Docs/Api/README.md`](Docs/Api/README.md).
 

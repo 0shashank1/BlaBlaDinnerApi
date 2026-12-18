@@ -14,8 +14,8 @@ Do not call a **Designed** endpoint expecting it to work. A designed route retur
 | Document | Contents |
 |---|---|
 | [Overview](./README.md) | Base URL, auth, conventions, complete endpoint index |
-| [Authentication](./Authentication.md) | **Live** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
-| [Menus](./Menus.md) | **Live** `POST /hosts/{hostId}/menus`; **designed** menu CRUD/lifecycle endpoints |
+| [Authentication](./Authentication.md) | **Live** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` |
+| [Menus](./Menus.md) | **Live** `POST /api/v1/hosts/{hostId}/menus`; **designed** menu CRUD/lifecycle endpoints |
 | [Identity & access](./IdentityAndAccess.md) | **Live** refresh/logout details; **designed** host-role grant |
 | [Profiles](./Profiles.md) | **Designed** guest/host profile and public host profile |
 | [Dinners](./Dinners.md) | **Designed** dinner authoring and lifecycle |
@@ -33,14 +33,21 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 - HTTP: `http://localhost:5117`
 - HTTPS: `https://localhost:7070` (HTTP requests are redirected to HTTPS by `UseHttpsRedirection`)
 
-**Live routes have no common prefix:** no `/api`, no `/api/v1`, and no API versioning. The **designed** endpoints are shown with the sketch's `/api/v1` base path; when they are implemented, the project's actual routing convention may drop that prefix. Treat the documented suffix as the stable part.
+**All routes use URL-segment versioning:** `/api/v{version}` with the only supported version being `1.0`. Live and designed endpoints both use `/api/v1`; the difference is implementation status, not the path convention. Requests without a version (for example `/auth/login`) return `404`. Responses from versioned actions include `api-supported-versions: 1.0` (e.g. a login attempt that reaches the handler).
 
-`Src/BlaBlaDinner.Api/BlaBlaDinner.Api.http` contains a stale `GET /weatherforecast/` sample; that endpoint does not exist.
+`Src/BlaBlaDinner.Api/BlaBlaDinner.Api.http` contains ready-to-run requests for the live endpoints.
+
+### Versioning implementation
+
+- Package: `Asp.Versioning.Mvc` (8.1.0).
+- Registration: `services.AddApiVersioning(...)` in `Src/BlaBlaDinner.Api/DependencyInjection.cs` with `UrlSegmentApiVersionReader`, `DefaultApiVersion = 1.0`, `AssumeDefaultVersionWhenUnspecified = false`, and `ReportApiVersions = true`.
+- Controllers declare `[ApiVersion("1.0")]` and routes of the form `[Route("api/v{version:apiVersion}/...")]`.
+- A new version is added by decorating controllers/actions with another `[ApiVersion(...)]` and supplying version-specific routes or actions; the `/api/v1` path stays stable for existing clients.
 
 ## Authentication and authorization
 
 - `ApiController` carries `[Authorize]`. A live business endpoint needs `Authorization: Bearer <token>` unless it opts out with `[AllowAnonymous]`.
-- Only `/auth/register` and `/auth/login` opt out; `/auth/refresh`, `/auth/logout`, and business endpoints require a bearer token. `/error` is internal.
+- Only `/api/v1/auth/register` and `/api/v1/auth/login` opt out; `/api/v1/auth/refresh`, `/api/v1/auth/logout`, and business endpoints require a bearer token. `/error` is internal and unversioned.
 - Live code has **no role- or policy-based authorization**. Any valid token can call a protected endpoint, and `hostId`/`userId` in a route is not checked against the token's `sub` claim (see [Menus](./Menus.md#post-hostshostidmenus)).
 - Designed endpoints specify roles (`guest`, `host`, `admin`, `user`, `public`) per the domain model; those checks do not exist yet.
 - JWTs are HS256 with `sub`, `email`, `jti`, and role claims. Issuer, audience, secret, and expiry come from `JwtSettings`.
@@ -63,11 +70,11 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 
 | # | Method | Route | Auth | Success | Documentation |
 |---|---|---|---|---|---|
-| 1 | `POST` | `/auth/register` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authregister) |
-| 2 | `POST` | `/auth/login` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authlogin) |
-| 3 | `POST` | `/auth/refresh` | bearer token | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authrefresh) |
-| 4 | `POST` | `/auth/logout` | bearer token | 200 `LogoutResponse` | [Authentication](./Authentication.md#post-authlogout) |
-| 5 | `POST` | `/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-hostshostidmenus) |
+| 1 | `POST` | `/api/v1/auth/register` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-apiv1authregister) |
+| 2 | `POST` | `/api/v1/auth/login` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-apiv1authlogin) |
+| 3 | `POST` | `/api/v1/auth/refresh` | bearer token | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-apiv1authrefresh) |
+| 4 | `POST` | `/api/v1/auth/logout` | bearer token | 200 `LogoutResponse` | [Authentication](./Authentication.md#post-apiv1authlogout) |
+| 5 | `POST` | `/api/v1/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-apiv1hostshostidmenus) |
 | — | any | `/error` | internal, hidden | 500 ProblemDetails | [Error handling](./ErrorHandling.md#unhandled-exceptions-error) |
 
 ### Designed — not implemented
@@ -132,7 +139,7 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 **1. Register.** The account starts with role `GUEST` and status `ACTIVE`.
 
 ```bash
-curl -i -X POST https://localhost:7070/auth/register \
+curl -i -X POST https://localhost:7070/api/v1/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"firstName":"Ada","lastName":"Lovelace","email":"ada@example.com","password":"correct horse battery staple"}'
 ```
@@ -140,7 +147,7 @@ curl -i -X POST https://localhost:7070/auth/register \
 **2. Log in to obtain a JWT.**
 
 ```bash
-curl -i -X POST https://localhost:7070/auth/login \
+curl -i -X POST https://localhost:7070/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"email":"ada@example.com","password":"correct horse battery staple"}'
 ```
@@ -150,18 +157,18 @@ Copy the `token` and `refreshToken` values from the 200 response.
 **3. Rotate the token pair** (optional):
 
 ```bash
-curl -i -X POST https://localhost:7070/auth/refresh \
+curl -i -X POST https://localhost:7070/api/v1/auth/refresh \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer <token>' \
   -d '{"refreshToken":"<refreshToken>"}'
 ```
 
-Use the new `token` and `refreshToken` returned by this call. To end a session, call `POST /auth/logout` with the same bodies and add `"all": true` to revoke every session.
+Use the new `token` and `refreshToken` returned by this call. To end a session, call `POST /api/v1/auth/logout` with the same bodies and add `"all": true` to revoke every session.
 
 **4. Create a menu for a host**, passing the JWT and a GUID `hostId`:
 
 ```bash
-curl -i -X POST https://localhost:7070/hosts/11111111-1111-4111-8111-111111111111/menus \
+curl -i -X POST https://localhost:7070/api/v1/hosts/11111111-1111-4111-8111-111111111111/menus \
   -H 'Content-Type: application/json' \
   -H 'Authorization: Bearer <token>' \
   -d '{"name":"Sunday lunch","description":"Home-cooked seasonal dishes","sections":[{"name":"Mains","description":"Served family style","items":[{"name":"Pasta","description":"Tomato and basil"}]}]}'

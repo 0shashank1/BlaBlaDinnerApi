@@ -1,16 +1,16 @@
 # Identity & access endpoints
 
-> **Status: refresh/logout IMPLEMENTED; host-role grant DESIGNED.** Refresh and logout are live at `POST /auth/refresh` and `POST /auth/logout` (no `/api/v1` prefix) and are documented in full in [Authentication](./Authentication.md). The design-path anchors below are retained for link stability; the domain model uses `/api/v1`, while live routes follow the project's no-prefix convention.
+> **Status: refresh/logout IMPLEMENTED; host-role grant DESIGNED.** Refresh and logout are live at `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout` and are documented in full in [Authentication](./Authentication.md). All routes use URL-segment API version `1.0`.
 
 Domain context:
 
 - `Src/BlaBlaDinner.Domain/IdentityAndAccess/UserAccountAggregate/UserAccount.cs` implements `authenticate`, `startSession`, `rotateSession`, `revokeSession`, `revokeAllSessions`, `grantHostRole`, `suspend`, and `reinstate`.
 - Error codes come from `Src/BlaBlaDinner.Domain/Common/Errors/Errors.BoundedContexts.cs` (`Errors.IdentityAndAccess`).
-- `POST /auth/register` and `POST /auth/login` now issue an access token, a signed opaque refresh token, and both expiries; see [Authentication](./Authentication.md).
+- `POST /api/v1/auth/register` and `POST /api/v1/auth/login` now issue an access token, a signed opaque refresh token, and both expiries; see [Authentication](./Authentication.md).
 
 <a id="post-apiv1authrefresh"></a>
 
-## `POST /auth/refresh` (`/api/v1/auth/refresh` in the design model)
+## `POST /api/v1/auth/refresh`
 
 Rotates a refresh token and issues a new access/refresh token pair. Maps to `RefreshSession`.
 
@@ -66,7 +66,7 @@ Rotates a refresh token and issues a new access/refresh token pair. Maps to `Ref
 
 <a id="post-apiv1authlogout"></a>
 
-## `POST /auth/logout` (`/api/v1/auth/logout` in the design model)
+## `POST /api/v1/auth/logout`
 
 Revokes a session. Maps to `RevokeSession`.
 

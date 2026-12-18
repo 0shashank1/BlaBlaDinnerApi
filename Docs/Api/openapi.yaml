@@ -15,7 +15,7 @@ info:
     - Design sketch: `blabladinner-domain-model.md` §11, `Docs/DomainModels/Architecture.md` §10
 
     ## Notes
-    - Live routes have no `/api` or `/api/v1` prefix. Designed routes use the domain sketch prefix `/api/v1`.
+    - All routes use URL-segment API versioning at `/api/v1` (version `1.0`). Unversioned paths return `404`. Responses carry `api-supported-versions: 1.0`.
     - Live create endpoints return **200 OK** (not 201) and no `Location` header.
     - Domain validation failures are returned as **400** validation problem details with an `errors` dictionary. Non-validation domain failures are returned with the status mapped by `ErrorType` and an `errorCodes` array.
     - The design sketch's `422`/`423`/top-level `code` error shape does not match the running factory.
@@ -28,7 +28,7 @@ tags:
   - name: Authentication
     description: User registration and login (live).
   - name: Identity & Access
-    description: Session and role operations (designed).
+    description: Session operations (refresh/logout live); host-role grant designed.
   - name: Menus
     description: Menu authoring (create is live; the rest designed).
   - name: Profiles
@@ -48,7 +48,7 @@ tags:
 security:
   - bearerAuth: []
 paths:
-  /auth/register:
+  /api/v1/auth/register:
     post:
       tags: [Authentication]
       summary: Register a new user
@@ -112,7 +112,7 @@ paths:
                 errorCodes: [IAM.DuplicateEmail]
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /auth/login:
+  /api/v1/auth/login:
     post:
       tags: [Authentication]
       summary: Log in and obtain a JWT
@@ -176,7 +176,7 @@ paths:
                     errorCodes: [IAM.Suspended]
         '500':
           $ref: '#/components/responses/InternalServerError'
-  /hosts/{hostId}/menus:
+  /api/v1/hosts/{hostId}/menus:
     post:
       tags: [Menus]
       summary: Create a menu for a host
@@ -255,7 +255,7 @@ paths:
                 status: 500
                 traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
 
-  /auth/refresh:
+  /api/v1/auth/refresh:
     post:
       tags: [Authentication]
       summary: Rotate the refresh token
@@ -282,7 +282,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
-  /auth/logout:
+  /api/v1/auth/logout:
     post:
       tags: [Authentication]
       summary: Revoke a session
@@ -307,56 +307,6 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '500': { $ref: '#/components/responses/InternalServerError' }
-  /api/v1/auth/refresh:
-    post:
-      tags: [Identity & Access]
-      summary: Refresh session (designed)
-      operationId: refreshSession
-      x-implementation-status: designed
-      x-design-use-case: RefreshSession
-      description: Design-path reference. Implemented without the prefix at `/auth/refresh`; this `/api/v1` route returns 404.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshSessionRequest'
-      responses:
-        '200':
-          description: Tokens rotated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RefreshSessionResponse'
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '500': { $ref: '#/components/responses/InternalServerError' }
-  /api/v1/auth/logout:
-    post:
-      tags: [Identity & Access]
-      summary: Logout / revoke session (designed)
-      operationId: revokeSession
-      x-implementation-status: designed
-      x-design-use-case: RevokeSession
-      description: Design-path reference. Implemented without the prefix at `/auth/logout`; this `/api/v1` route returns 404.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RevokeSessionRequest'
-      responses:
-        '200':
-          description: Session revoked.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RevokeSessionResponse'
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/me/roles/host:
     post:
@@ -1285,7 +1235,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: "JWT issued by /auth/register or /auth/login. Send as `Authorization: Bearer <token>`."
+      description: "JWT issued by /api/v1/auth/register or /api/v1/auth/login. Send as `Authorization: Bearer <token>`."
   parameters:
     HostId:
       name: hostId
@@ -1468,13 +1418,6 @@ components:
       required: [refreshToken]
       properties:
         refreshToken: { type: string }
-    RefreshSessionResponse:
-      allOf:
-        - $ref: '#/components/schemas/AuthenticationResponse'
-        - type: object
-          properties:
-            refreshToken: { type: string }
-            expiresAt: { type: string, format: date-time }
     RevokeSessionRequest:
       type: object
       properties:
@@ -1487,7 +1430,7 @@ components:
         revoked: { type: boolean }
     CreateMenuRequest:
       type: object
-      description: Live request shape for POST /hosts/{hostId}/menus.
+      description: Live request shape for POST /api/v1/hosts/{hostId}/menus.
       required: [name, description, sections]
       properties:
         name: { type: string, minLength: 3, maxLength: 80 }

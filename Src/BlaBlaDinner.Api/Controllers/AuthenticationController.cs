@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Asp.Versioning;
 using BlaBlaDinner.Application.Authentication.Commands.Logout;
 using BlaBlaDinner.Application.Authentication.Commands.RefreshSession;
 using BlaBlaDinner.Application.Authentication.Commands.Register;
@@ -15,7 +16,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlaBlaDinner.Api.Controllers;
 
-[Route("auth")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth")]
 public class AuthenticationController(ISender mediator, IMapper mapper) : ApiController
 {
     private readonly ISender _mediator = mediator;

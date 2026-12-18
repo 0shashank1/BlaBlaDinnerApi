@@ -213,4 +213,4 @@ Same shape as the host profile above, excluding any private contact details. The
 ### Notes
 
 - This is a read model of `HostProfile`; it is eventually consistent with the host's ratings.
-- With the current live API, a GET to this route returns `404` because only `POST /hosts/{hostId}/menus` is implemented.
+- With the current live API, a GET to this route returns `404` because only `POST /api/v1/hosts/{hostId}/menus` is implemented.

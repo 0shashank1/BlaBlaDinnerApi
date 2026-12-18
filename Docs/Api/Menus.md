@@ -8,7 +8,9 @@ Only menu **creation** is live. The designed list/get/update/lifecycle endpoints
 
 ---
 
-## `POST /hosts/{hostId}/menus`
+<a id="post-apiv1hostshostidmenus"></a>
+
+## `POST /api/v1/hosts/{hostId}/menus`
 
 Creates a draft menu with its sections and items. `hostId` comes from the route; the JSON body supplies the rest.
 
@@ -156,7 +158,7 @@ Example duplicate-name conflict (409):
 
 ### Step-by-step notes
 
-1. Obtain a JWT via `POST /auth/login` (see [Authentication](./Authentication.md#post-authlogin)).
+1. Obtain a JWT via `POST /api/v1/auth/login` (see [Authentication](./Authentication.md#post-apiv1authlogin)).
 2. Use a GUID for `{hostId}`; it is stored verbatim on the menu.
 3. Send at least one section (`Sections` has a `NotEmpty()` validator) and keep section/item names unique within their scope.
 4. Read the created ids from the 200 response; there is no separate GET endpoint to retrieve them later.
@@ -165,7 +167,7 @@ Example duplicate-name conflict (409):
 
 # Designed menu endpoints (not implemented)
 
-> The remainder of this page documents the menu API from `blabladinner-domain-model.md` §11 / `Docs/DomainModels/Architecture.md` §10 and the `Menu` aggregate (§6.5). **None of these routes exist in the running API.** Route templates are shown with the design sketch's `/api/v1` prefix. When implemented, they should produce Problem Details exactly as documented in [Error handling](./ErrorHandling.md); the `422`/`code` format in the design sketch §8.4 is not the factory's format.
+> The remainder of this page documents the menu API from `blabladinner-domain-model.md` §11 / `Docs/DomainModels/Architecture.md` §10 and the `Menu` aggregate (§6.5). **None of these routes exist in the running API.** They share the live `/api/v1` prefix convention. When implemented, they should produce Problem Details exactly as documented in [Error handling](./ErrorHandling.md); the `422`/`code` format in the design sketch §8.4 is not the factory's format.
 
 Domain rules reused by every endpoint below:
 
@@ -206,7 +208,7 @@ Canonical designed create-menu endpoint. Maps to `CreateMenu`, raising `MenuCrea
 }
 ```
 
-Compared with the live `POST /hosts/{hostId}/menus`, this contract exposes `title` instead of `name`, accepts `cuisine`, and allows section course types, item dietary tags, allergens, and spice level instead of hard-coding `UNKNOWN`/`Other`/empty.
+Compared with the live `POST /api/v1/hosts/{hostId}/menus`, this contract exposes `title` instead of `name`, accepts `cuisine`, and allows section course types, item dietary tags, allergens, and spice level instead of hard-coding `UNKNOWN`/`Other`/empty.
 
 ### Response: 200 OK
 

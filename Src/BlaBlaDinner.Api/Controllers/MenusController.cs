@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using BlaBlaDinner.Application.Menus.Commands.CreateMenu;
 using BlaBlaDinner.Contracts.Menus;
 using MapsterMapper;
@@ -6,7 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlaBlaDinner.Api.Controllers;
 
-[Route("hosts/{hostId}/menus")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/hosts/{hostId}/menus")]
 public class MenusController(ISender mediator, IMapper mapper) : ApiController
 {
     private readonly ISender _mediator = mediator;
