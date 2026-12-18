@@ -2,11 +2,13 @@
 @email = ada@example.com
 @password = password1
 
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMWEyODhlNS05MTU4LTc4NDctYWExMy04OWQ3N2UzOGI1N2YiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsImp0aSI6IjAxYTI4OGViLTBlYzktNzAyOC04ODlkLTBlYWM0Mjg2NWEwZSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkdVRVNUIiwiZXhwIjoxNzk3NTk0NTY2LCJpc3MiOiJCbGFCbGFEaW5uZXIiLCJhdWQiOiJCbGFCbGFEaW5uZXIifQ.5VQ80nKF99sT8XNBRVlROng2horJ2HPpFo2PllTC15M
-
-@refreshToken = eyJWIjoxLCJVaWQiOiIwMWEyODhlNTkxNTg3ODQ3YWExMzg5ZDc3ZTM4YjU3ZiIsIlNpZCI6IjAxYTI4OGViMGVjOTcwMjg4ODlkMGVhYzQyODY1YTBlIiwiRXhwIjoxNzk4MTk4MjM1LCJKdGkiOiIwMWEyODhlYjBlYzk3ZGI2OTdjYzQ2YjU2ODBmNmJmZSJ9.csjbr-aWKmLjGD1N81kIA88ykbZZHBmcQU93cgiaiZs
+# Set these from a register/login/refresh/grant-host-role response.
+@token = 
+@refreshToken = 
+@hostId = 11111111-1111-4111-8111-111111111111
 
 ### Register
+# @name register
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/register
 Content-Type: application/json
 
@@ -19,6 +21,7 @@ Content-Type: application/json
 }
 
 ### Login
+# @name login
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/login
 Content-Type: application/json
 
@@ -28,8 +31,8 @@ Content-Type: application/json
   "device": "http-file"
 }
 
-
-### Refresh (set @token and @refreshToken from a login response)
+### Refresh (rotates refresh token; updates token pair)
+# @name refresh
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/refresh
 Content-Type: application/json
 Authorization: Bearer {{token}}
@@ -38,7 +41,13 @@ Authorization: Bearer {{token}}
   "refreshToken": "{{refreshToken}}"
 }
 
-### Logout
+### Grant host role (requires bearer token; returns a fresh token pair with HOST claim)
+# @name grantHostRole
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/me/roles/host
+Authorization: Bearer {{token}}
+
+### Logout (revokes one session; set "all": true to revoke all sessions)
+# @name logout
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/logout
 Content-Type: application/json
 Authorization: Bearer {{token}}
@@ -46,4 +55,31 @@ Authorization: Bearer {{token}}
 {
   "refreshToken": "{{refreshToken}}",
   "all": false
+}
+
+### Create menu (hostId is a route param; current implementation does not enforce owner == token subject)
+# @name createMenu
+POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/hosts/{{hostId}}/menus
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Sunday lunch",
+  "description": "Home-cooked seasonal dishes",
+  "sections": [
+    {
+      "name": "Mains",
+      "description": "Served family style",
+      "items": [
+        {
+          "name": "Pasta",
+          "description": "Tomato and basil"
+        },
+        {
+          "name": "Salad",
+          "description": "Garden greens"
+        }
+      ]
+    }
+  ]
 }

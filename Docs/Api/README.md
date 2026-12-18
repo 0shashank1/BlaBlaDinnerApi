@@ -75,13 +75,13 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 | 3 | `POST` | `/api/v1/auth/refresh` | bearer token | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-apiv1authrefresh) |
 | 4 | `POST` | `/api/v1/auth/logout` | bearer token | 200 `LogoutResponse` | [Authentication](./Authentication.md#post-apiv1authlogout) |
 | 5 | `POST` | `/api/v1/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-apiv1hostshostidmenus) |
+| 6 | `POST` | `/api/v1/me/roles/host` | bearer token | 200 `AuthenticationResponse` | [Identity & access](./IdentityAndAccess.md#post-apiv1meroleshost) |
 | — | any | `/error` | internal, hidden | 500 ProblemDetails | [Error handling](./ErrorHandling.md#unhandled-exceptions-error) |
 
 ### Designed — not implemented
 
 | # | Method | Designed route | Role | Use case | Documentation |
 |---|---|---|---|---|---|
-| 6 | `POST` | `/api/v1/me/roles/host` | guest | `GrantHostRole` | [Identity & access](./IdentityAndAccess.md#post-apiv1meroleshost) |
 | 7 | `GET` | `/api/v1/me/guest-profile` | guest | guest profile query | [Profiles](./Profiles.md#get-apiv1meguest-profile) |
 | 8 | `PUT` | `/api/v1/me/guest-profile` | guest | guest profile update | [Profiles](./Profiles.md#put-apiv1meguest-profile) |
 | 9 | `GET` | `/api/v1/me/host-profile` | host | host profile query | [Profiles](./Profiles.md#get-apiv1mehost-profile) |

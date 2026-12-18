@@ -28,7 +28,7 @@ tags:
   - name: Authentication
     description: User registration and login (live).
   - name: Identity & Access
-    description: Session operations (refresh/logout live); host-role grant designed.
+    description: Session and role operations (live).
   - name: Menus
     description: Menu authoring (create is live; the rest designed).
   - name: Profiles
@@ -311,11 +311,11 @@ paths:
   /api/v1/me/roles/host:
     post:
       tags: [Identity & Access]
-      summary: Grant host role to current user (designed)
+      summary: Grant host role to current user
       operationId: grantHostRole
-      x-implementation-status: designed
+      x-implementation-status: live
       x-design-use-case: GrantHostRole
-      description: Designed endpoint. Grants HOST role to the authenticated guest. No body; identity comes from token. Not implemented.
+      description: Live endpoint. Grants HOST to the authenticated user (idempotent) and returns a fresh access/refresh token pair with updated role claims. No body; identity comes from the JWT `sub` claim.
       responses:
         '200':
           description: Host role granted (or already present).

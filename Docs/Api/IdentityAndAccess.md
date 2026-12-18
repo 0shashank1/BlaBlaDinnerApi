@@ -1,6 +1,6 @@
 # Identity & access endpoints
 
-> **Status: refresh/logout IMPLEMENTED; host-role grant DESIGNED.** Refresh and logout are live at `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout` and are documented in full in [Authentication](./Authentication.md). All routes use URL-segment API version `1.0`.
+> **Status: refresh/logout/host-role grant IMPLEMENTED.** Refresh and logout are live at `POST /api/v1/auth/refresh` and `POST /api/v1/auth/logout` (see [Authentication](./Authentication.md)). Host-role grant is live at `POST /api/v1/me/roles/host`. All routes use URL-segment API version `1.0`.
 
 Domain context:
 
@@ -107,24 +107,29 @@ The bearer token supplies the user id and the refresh token embeds the session i
 
 ## `POST /api/v1/me/roles/host`
 
-Grants the `HOST` role to the authenticated `GUEST`. Maps to `GrantHostRole`, which raises `HostRoleGranted`. The user id comes from the token, not the body.
+Grants the `HOST` role to the authenticated account and returns a fresh token pair whose access token includes the updated role claims. Maps to `GrantHostRole`.
 
 ### Authorization
 
-- Role: `guest` (authenticated user whose roles do not yet include `HOST`).
+- Requires `Authorization: Bearer <token>` (identity from `sub`).
 
 ### Request
 
-No body. `Idempotency-Key` header recommended.
+No body.
 
 ### Response: 200 OK
+
+Returns the standard `AuthenticationResponse`:
 
 ```json
 {
   "id": "019b4c2e-...",
   "email": "ada@example.com",
   "roles": ["GUEST", "HOST"],
-  "token": "<token with updated role claims>"
+  "token": "<new jwt with updated role claims>",
+  "refreshToken": "<new refresh token>",
+  "expiresAt": "2026-12-18T12:15:00Z",
+  "refreshTokenExpiresAt": "2026-12-25T12:00:00Z"
 }
 ```
 
@@ -132,13 +137,14 @@ No body. `Idempotency-Key` header recommended.
 
 | Condition | Code | Status | Response location |
 |---|---|---|---|
-| Account missing / token has no `sub` | `IAM.Required` or middleware 401 | 400 / 401 | `errors` or middleware |
+| Missing/invalid bearer token | `Auth.InvalidAccessToken` | 401 | `errorCodes` / problem details |
+| Account missing | `Auth.InvalidAccessToken` | 401 | `errorCodes` |
 | Account suspended | `IAM.Suspended` | 409 | `errorCodes: ["IAM.Suspended"]` |
-| Role already granted | no dedicated code | 200 (idempotent) | `UserAccount.GrantHostRole` does not duplicate the role |
 | Unhandled exception | — | 500 | ProblemDetails from `/error` |
 
 ### Notes
 
 - I-IAM-2: `roles` is non-empty and normal users keep `GUEST` after upgrading.
-- A new token is needed because JWT role claims are immutable once issued.
-- Host profile creation is a separate concern; the design model defines `HostProfile` with id = `userId` but does not expose an explicit create endpoint. The first `PUT /api/v1/me/host-profile` would naturally create it.
+- Idempotent: granting when `HOST` is already present succeeds and still issues a fresh token/session.
+- A new access token is required because JWT role claims are immutable once issued.
+- Host profile creation remains a separate concern (`PUT /api/v1/me/host-profile` in the Profiles design).

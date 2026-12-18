@@ -1,3 +1,4 @@
+using BlaBlaDinner.Application.Authentication.Commands.GrantHostRole;
 using BlaBlaDinner.Application.Authentication.Commands.Logout;
 using BlaBlaDinner.Application.Authentication.Commands.RefreshSession;
 using BlaBlaDinner.Application.Authentication.Commands.Register;
@@ -346,6 +347,52 @@ public class AuthenticationFlowHandlerTests
             EmailAddress.Create("ada@example.com").Value,
             PasswordHash.Create("hashed-password").Value,
             Now).Value;
+
+    [Fact]
+    public async Task GrantHostRole_AddsRoleAndIssuesNewTokenPair()
+    {
+        var account = CreateAccount();
+        var jwt = CreateJwtGenerator();
+        var refreshTokens = CreateRefreshTokenService();
+        var accounts = CreateAccountRepository(account);
+        var unitOfWork = CreateUnitOfWork();
+        var handler = new GrantHostRoleCommandHandler(
+            jwt.Object,
+            refreshTokens.Object,
+            accounts.Object,
+            unitOfWork.Object,
+            CreateDateTimeProvider().Object);
+
+        var result = await handler.Handle(new GrantHostRoleCommand(account.Id), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Contains("HOST", result.Value.User.Roles.Select(r => r.Name));
+        Assert.Equal("jwt", result.Value.Token);
+        Assert.Equal("refresh-token", result.Value.RefreshToken);
+        Assert.Single(account.Sessions);
+        jwt.Verify(x => x.GenerateToken(account, It.IsAny<SessionId>()), Times.Once);
+        accounts.Verify(x => x.SaveAsync(account, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GrantHostRole_WhenAccountMissing_ReturnsInvalidAccessToken()
+    {
+        var accounts = new Mock<IUserAccountRepository>();
+        accounts.Setup(x => x.FindByIdAsync(It.IsAny<UserId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserAccount?)null);
+        var handler = new GrantHostRoleCommandHandler(
+            CreateJwtGenerator().Object,
+            CreateRefreshTokenService().Object,
+            accounts.Object,
+            CreateUnitOfWork().Object,
+            CreateDateTimeProvider().Object);
+
+        var result = await handler.Handle(new GrantHostRoleCommand(UserId.CreateUnique()), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Auth.InvalidAccessToken", result.FirstError.Code);
+    }
 
     private static Mock<IJwtTokenGenerator> CreateJwtGenerator()
     {
