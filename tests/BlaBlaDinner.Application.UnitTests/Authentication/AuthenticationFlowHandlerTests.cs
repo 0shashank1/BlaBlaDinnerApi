@@ -11,6 +11,10 @@ using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
+using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Profiles.ValueObjects;
 using ErrorOr;
 using Moq;
 
@@ -355,11 +359,28 @@ public class AuthenticationFlowHandlerTests
         var jwt = CreateJwtGenerator();
         var refreshTokens = CreateRefreshTokenService();
         var accounts = CreateAccountRepository(account);
+        var guestProfile = GuestProfile.Create(
+            GuestId.Rehydrate(account.Id.Value),
+            account.Id.Value,
+            DisplayName.Create("Ada Lovelace").Value,
+            Now).Value;
+        var guestProfiles = new Mock<IGuestProfileRepository>();
+        guestProfiles.Setup(x => x.FindByIdAsync(It.IsAny<GuestId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(guestProfile);
+        HostProfile? addedHostProfile = null;
+        var hostProfiles = new Mock<IHostProfileRepository>();
+        hostProfiles.Setup(x => x.FindByIdAsync(It.IsAny<HostId>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((HostProfile?)null);
+        hostProfiles.Setup(x => x.AddAsync(It.IsAny<HostProfile>(), It.IsAny<CancellationToken>()))
+            .Callback<HostProfile, CancellationToken>((profile, _) => addedHostProfile = profile)
+            .Returns(Task.CompletedTask);
         var unitOfWork = CreateUnitOfWork();
         var handler = new GrantHostRoleCommandHandler(
             jwt.Object,
             refreshTokens.Object,
             accounts.Object,
+            guestProfiles.Object,
+            hostProfiles.Object,
             unitOfWork.Object,
             CreateDateTimeProvider().Object);
 
@@ -370,8 +391,11 @@ public class AuthenticationFlowHandlerTests
         Assert.Equal("jwt", result.Value.Token);
         Assert.Equal("refresh-token", result.Value.RefreshToken);
         Assert.Single(account.Sessions);
+        Assert.NotNull(addedHostProfile);
+        Assert.Equal("Ada Lovelace", addedHostProfile.DisplayName.Value);
         jwt.Verify(x => x.GenerateToken(account, It.IsAny<SessionId>()), Times.Once);
         accounts.Verify(x => x.SaveAsync(account, It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
+        hostProfiles.Verify(x => x.AddAsync(It.IsAny<HostProfile>(), It.IsAny<CancellationToken>()), Times.Once);
         unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -385,6 +409,8 @@ public class AuthenticationFlowHandlerTests
             CreateJwtGenerator().Object,
             CreateRefreshTokenService().Object,
             accounts.Object,
+            new Mock<IGuestProfileRepository>().Object,
+            new Mock<IHostProfileRepository>().Object,
             CreateUnitOfWork().Object,
             CreateDateTimeProvider().Object);
 

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Asp.Versioning;
 using BlaBlaDinner.Application.Authentication.Commands.Logout;
 using BlaBlaDinner.Application.Authentication.Commands.RefreshSession;
@@ -7,7 +6,6 @@ using BlaBlaDinner.Application.Authentication.Common;
 using BlaBlaDinner.Application.Authentication.Queries.Login;
 using BlaBlaDinner.Contracts.Authentication;
 using BlaBlaDinner.Domain.Common.Errors;
-using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 using ErrorOr;
 using MapsterMapper;
 using MediatR;
@@ -79,18 +77,5 @@ public class AuthenticationController(ISender mediator, IMapper mapper) : ApiCon
         return logoutResult.Match(
             result => Ok(_mapper.Map<LogoutResponse>(result)),
             errors => Problem(errors));
-    }
-
-    private bool TryGetUserId(out UserId userId)
-    {
-        var value = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (Guid.TryParse(value, out var id) && id != Guid.Empty)
-        {
-            userId = UserId.Rehydrate(id);
-            return true;
-        }
-
-        userId = null!;
-        return false;
     }
 }

@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using BlaBlaDinner.Api.Common.Http;
+using BlaBlaDinner.Domain.Common.Errors;
+using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
 using ErrorOr;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,6 +27,19 @@ public class ApiController : ControllerBase
 
         HttpContext.Items[HttpContextItemKeys.Errors] = errors;
         return Problem(errors[0]);
+    }
+
+    protected bool TryGetUserId(out UserId userId)
+    {
+        var value = User.FindFirstValue("sub") ?? User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (Guid.TryParse(value, out var id) && id != Guid.Empty)
+        {
+            userId = UserId.Rehydrate(id);
+            return true;
+        }
+
+        userId = null!;
+        return false;
     }
 
     private ObjectResult Problem(Error error)

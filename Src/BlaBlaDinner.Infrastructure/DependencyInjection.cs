@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserAccountRepository, UserAccountRepository>();
         services.AddScoped<IGuestProfileRepository, GuestProfileRepository>();
+        services.AddScoped<IHostProfileRepository, HostProfileRepository>();
         services.AddScoped<IMenuRepository, MenuRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 

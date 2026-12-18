@@ -24,9 +24,9 @@ public sealed class GuestProfileRepository(BlaBlaDinnerDbContext dbContext) : IG
         int expectedVersion,
         CancellationToken cancellationToken = default)
     {
-        var entry = _dbContext.Entry(profile);
-        entry.Property(value => value.Version).OriginalValue = expectedVersion;
-        entry.State = EntityState.Modified;
+        // Update marks owned value objects (home base, reliability, rating) as modified too.
+        _dbContext.Update(profile);
+        _dbContext.Entry(profile).Property(value => value.Version).OriginalValue = expectedVersion;
         return Task.CompletedTask;
     }
 }

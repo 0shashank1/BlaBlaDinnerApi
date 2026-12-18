@@ -119,7 +119,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 tags => tags.Select(tag => tag.Name).ToArray(),
-                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToArray())
+                names => names.Select(name => Enumeration.Rehydrate<DietaryTag>(name)).ToList())
             .Metadata.SetValueComparer(CollectionComparers.For<DietaryTag>());
 
         builder.Property(profile => profile.Allergies)
@@ -129,7 +129,7 @@ public sealed class GuestProfileConfiguration : IEntityTypeConfiguration<GuestPr
             .UsePropertyAccessMode(PropertyAccessMode.Field)
             .HasConversion(
                 allergens => allergens.Select(allergen => allergen.Name).ToArray(),
-                names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToArray())
+                names => names.Select(name => Enumeration.Rehydrate<Allergen>(name)).ToList())
             .Metadata.SetValueComparer(CollectionComparers.For<Allergen>());
 
         // Optimistic concurrency for SaveAsync(profile, expectedVersion).

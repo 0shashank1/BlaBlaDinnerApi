@@ -147,4 +147,4 @@ Returns the standard `AuthenticationResponse`:
 - I-IAM-2: `roles` is non-empty and normal users keep `GUEST` after upgrading.
 - Idempotent: granting when `HOST` is already present succeeds and still issues a fresh token/session.
 - A new access token is required because JWT role claims are immutable once issued.
-- Host profile creation remains a separate concern (`PUT /api/v1/me/host-profile` in the Profiles design).
+- The same call creates the caller's `HostProfile` (using the guest profile's display name) if it does not exist yet, so `GET /api/v1/me/host-profile` is immediately available. See [Profiles](./Profiles.md).

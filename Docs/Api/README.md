@@ -16,8 +16,8 @@ Do not call a **Designed** endpoint expecting it to work. A designed route retur
 | [Overview](./README.md) | Base URL, auth, conventions, complete endpoint index |
 | [Authentication](./Authentication.md) | **Live** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` |
 | [Menus](./Menus.md) | **Live** `POST /api/v1/hosts/{hostId}/menus`; **designed** menu CRUD/lifecycle endpoints |
-| [Identity & access](./IdentityAndAccess.md) | **Live** refresh/logout details; **designed** host-role grant |
-| [Profiles](./Profiles.md) | **Designed** guest/host profile and public host profile |
+| [Identity & access](./IdentityAndAccess.md) | **Live** refresh/logout and host-role grant |
+| [Profiles](./Profiles.md) | **Live** guest/host profile read/write and public host profile |
 | [Dinners](./Dinners.md) | **Designed** dinner authoring and lifecycle |
 | [Discovery](./Discovery.md) | **Designed** search and dinner detail read models |
 | [Booking & billing](./Bookings.md) | **Designed** quotes, requests, queries, host decisions |
@@ -35,7 +35,7 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 
 **All routes use URL-segment versioning:** `/api/v{version}` with the only supported version being `1.0`. Live and designed endpoints both use `/api/v1`; the difference is implementation status, not the path convention. Requests without a version (for example `/auth/login`) return `404`. Responses from versioned actions include `api-supported-versions: 1.0` (e.g. a login attempt that reaches the handler).
 
-`Src/BlaBlaDinner.Api/BlaBlaDinner.Api.http` contains ready-to-run requests for the live endpoints.
+`Src/BlaBlaDinner.Api/HttpRequests/BlaBlaDinner.Api.http` contains ready-to-run requests for the live endpoints.
 
 ### Versioning implementation
 
@@ -47,9 +47,10 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 ## Authentication and authorization
 
 - `ApiController` carries `[Authorize]`. A live business endpoint needs `Authorization: Bearer <token>` unless it opts out with `[AllowAnonymous]`.
-- Only `/api/v1/auth/register` and `/api/v1/auth/login` opt out; `/api/v1/auth/refresh`, `/api/v1/auth/logout`, and business endpoints require a bearer token. `/error` is internal and unversioned.
-- Live code has **no role- or policy-based authorization**. Any valid token can call a protected endpoint, and `hostId`/`userId` in a route is not checked against the token's `sub` claim (see [Menus](./Menus.md#post-hostshostidmenus)).
-- Designed endpoints specify roles (`guest`, `host`, `admin`, `user`, `public`) per the domain model; those checks do not exist yet.
+- `/api/v1/auth/register`, `/api/v1/auth/login`, and `GET /api/v1/hosts/{hostId}` opt out; refresh, logout, profile writes, `/me` reads, and menu creation require a bearer token. `/error` is internal and unversioned.
+- Profile routes enforce roles with `[Authorize(Roles = "GUEST")]` / `[Authorize(Roles = "HOST")]`; the profile id always comes from the token's `sub` claim. The public host profile route is anonymous.
+- Other live business endpoints (menu creation) still have **no role- or policy-based authorization** and do not check route `hostId` against the token's `sub` claim (see [Menus](./Menus.md#post-hostshostidmenus)).
+- Remaining designed endpoints specify roles (`guest`, `host`, `admin`, `user`, `public`) per the domain model; those checks do not exist yet.
 - JWTs are HS256 with `sub`, `email`, `jti`, and role claims. Issuer, audience, secret, and expiry come from `JwtSettings`.
 
 ## Conventions
@@ -76,63 +77,63 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 | 4 | `POST` | `/api/v1/auth/logout` | bearer token | 200 `LogoutResponse` | [Authentication](./Authentication.md#post-apiv1authlogout) |
 | 5 | `POST` | `/api/v1/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-apiv1hostshostidmenus) |
 | 6 | `POST` | `/api/v1/me/roles/host` | bearer token | 200 `AuthenticationResponse` | [Identity & access](./IdentityAndAccess.md#post-apiv1meroleshost) |
+| 7 | `GET` | `/api/v1/me/guest-profile` | `GUEST` bearer token | 200 `GuestProfileResponse` | [Profiles](./Profiles.md#get-apiv1meguest-profile) |
+| 8 | `PUT` | `/api/v1/me/guest-profile` | `GUEST` bearer token | 200 `GuestProfileResponse` | [Profiles](./Profiles.md#put-apiv1meguest-profile) |
+| 9 | `GET` | `/api/v1/me/host-profile` | `HOST` bearer token | 200 `HostProfileResponse` | [Profiles](./Profiles.md#get-apiv1mehost-profile) |
+| 10 | `PUT` | `/api/v1/me/host-profile` | `HOST` bearer token | 200 `HostProfileResponse` | [Profiles](./Profiles.md#put-apiv1mehost-profile) |
+| 11 | `GET` | `/api/v1/hosts/{hostId}` | anonymous | 200 `HostProfileResponse` | [Profiles](./Profiles.md#get-apiv1hostshostid) |
 | — | any | `/error` | internal, hidden | 500 ProblemDetails | [Error handling](./ErrorHandling.md#unhandled-exceptions-error) |
 
 ### Designed — not implemented
 
 | # | Method | Designed route | Role | Use case | Documentation |
 |---|---|---|---|---|---|
-| 7 | `GET` | `/api/v1/me/guest-profile` | guest | guest profile query | [Profiles](./Profiles.md#get-apiv1meguest-profile) |
-| 8 | `PUT` | `/api/v1/me/guest-profile` | guest | guest profile update | [Profiles](./Profiles.md#put-apiv1meguest-profile) |
-| 9 | `GET` | `/api/v1/me/host-profile` | host | host profile query | [Profiles](./Profiles.md#get-apiv1mehost-profile) |
-| 10 | `PUT` | `/api/v1/me/host-profile` | host | host profile update | [Profiles](./Profiles.md#put-apiv1mehost-profile) |
-| 11 | `GET` | `/api/v1/hosts/{hostId}` | public | `GetHostPublicProfile` | [Profiles](./Profiles.md#get-apiv1hostshostid) |
-| 12 | `POST` | `/api/v1/menus` | host | `CreateMenu` | [Menus](./Menus.md#post-apiv1menus) |
-| 13 | `GET` | `/api/v1/menus` | host | `ListMyMenus` | [Menus](./Menus.md#get-apiv1menus) |
-| 14 | `GET` | `/api/v1/menus/{menuId}` | host | `GetMenu` | [Menus](./Menus.md#get-apiv1menusmenuid) |
-| 15 | `POST` | `/api/v1/menus/{menuId}/sections` | host | `AddMenuSection` | [Menus](./Menus.md#post-apiv1menusmenuidsections) |
-| 16 | `POST` | `/api/v1/menus/{menuId}/sections/{sectionId}/items` | host | `AddMenuItem` | [Menus](./Menus.md#post-apiv1menusmenuidsectionssectioniditems) |
-| 17 | `PUT` | `/api/v1/menus/{menuId}/sections/{sectionId}` | host | update section | [Menus](./Menus.md#put-apiv1menusmenuidsectionssectionid) |
-| 18 | `DELETE` | `/api/v1/menus/{menuId}/sections/{sectionId}` | host | remove section | [Menus](./Menus.md#delete-apiv1menusmenuidsectionssectionid) |
-| 19 | `PUT` | `/api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}` | host | update item | [Menus](./Menus.md#put-apiv1menusmenuidsectionssectioniditemsitemid) |
-| 20 | `DELETE` | `/api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}` | host | remove item | [Menus](./Menus.md#delete-apiv1menusmenuidsectionssectioniditemsitemid) |
-| 21 | `POST` | `/api/v1/menus/{menuId}/reorder` | host | `ReorderMenu` | [Menus](./Menus.md#post-apiv1menusmenuidreorder) |
-| 22 | `POST` | `/api/v1/menus/{menuId}/activate` | host | `ActivateMenu` | [Menus](./Menus.md#post-apiv1menusmenuidactivate) |
-| 23 | `POST` | `/api/v1/menus/{menuId}/archive` | host | `ArchiveMenu` | [Menus](./Menus.md#post-apiv1menusmenuidarchive) |
-| 24 | `POST` | `/api/v1/menus/{menuId}/clone` | host | `CloneMenu` | [Menus](./Menus.md#post-apiv1menusmenuidclone) |
-| 25 | `POST` | `/api/v1/dinners` | host | `DraftDinner` | [Dinners](./Dinners.md#post-apiv1dinners) |
-| 26 | `PUT` | `/api/v1/dinners/{id}/venue` | host | `SetDinnerVenue` | [Dinners](./Dinners.md#put-apiv1dinnersidvenue) |
-| 27 | `PUT` | `/api/v1/dinners/{id}/schedule` | host | `SetDinnerSchedule` | [Dinners](./Dinners.md#put-apiv1dinnersidschedule) |
-| 28 | `PUT` | `/api/v1/dinners/{id}/capacity-price` | host | `SetDinnerCapacityAndPrice` | [Dinners](./Dinners.md#put-apiv1dinnersidcapacity-price) |
-| 29 | `PUT` | `/api/v1/dinners/{id}/policies` | host | `SetDinnerPolicies` | [Dinners](./Dinners.md#put-apiv1dinnersidpolicies) |
-| 30 | `POST` | `/api/v1/dinners/{id}/publish` | host | `PublishDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidpublish) |
-| 31 | `POST` | `/api/v1/dinners/{id}/close-booking` | host | `CloseDinnerBooking` | [Dinners](./Dinners.md#post-apiv1dinnersidclose-booking) |
-| 32 | `POST` | `/api/v1/dinners/{id}/reopen-booking` | host | `ReopenDinnerBooking` | [Dinners](./Dinners.md#post-apiv1dinnersidreopen-booking) |
-| 33 | `POST` | `/api/v1/dinners/{id}/cancel` | host | `CancelDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidcancel) |
-| 34 | `POST` | `/api/v1/dinners/{id}/complete` | host | `CompleteDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidcomplete) |
-| 35 | `GET` | `/api/v1/host/dinners` | host | host dinner queries | [Dinners](./Dinners.md#get-apiv1hostdinners) |
-| 36 | `GET` | `/api/v1/dinners/{id}/bookings` | host | bookings for a dinner | [Dinners](./Dinners.md#get-apiv1dinnersidbookings) |
-| 37 | `GET` | `/api/v1/discovery/dinners` | public | `SearchDinners` | [Discovery](./Discovery.md#get-apiv1discoverydinners) |
-| 38 | `GET` | `/api/v1/dinners/{id}` | public | `GetDinnerDetails` | [Discovery](./Discovery.md#get-apiv1dinnersid) |
-| 39 | `POST` | `/api/v1/dinners/{id}/quotes` | guest | `GetBookingQuote` | [Booking & billing](./Bookings.md#post-apiv1dinnersidquotes) |
-| 40 | `POST` | `/api/v1/bookings` | guest | `RequestBooking` | [Booking & billing](./Bookings.md#post-apiv1bookings) |
-| 41 | `GET` | `/api/v1/me/bookings` | guest | `ListMyBookings` | [Booking & billing](./Bookings.md#get-apiv1mebookings) |
-| 42 | `GET` | `/api/v1/bookings/{id}` | guest/host | `GetBooking` | [Booking & billing](./Bookings.md#get-apiv1bookingsid) |
-| 43 | `POST` | `/api/v1/bookings/{id}/cancel` | guest | `CancelBookingByGuest` | [Booking & billing](./Bookings.md#post-apiv1bookingsidcancel) |
-| 44 | `POST` | `/api/v1/bookings/{id}/approve` | host | `ApproveBooking` | [Booking & billing](./Bookings.md#post-apiv1bookingsidapprove) |
-| 45 | `POST` | `/api/v1/bookings/{id}/reject` | host | `RejectBooking` | [Booking & billing](./Bookings.md#post-apiv1bookingsidreject) |
-| 46 | `POST` | `/api/v1/bookings/{id}/no-show` | host | `RecordNoShow` | [Booking & billing](./Bookings.md#post-apiv1bookingsidno-show) |
-| 47 | `GET` | `/api/v1/me/review-opportunities` | user | `ListMyReviewOpportunities` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1mereview-opportunities) |
-| 48 | `POST` | `/api/v1/reviews` | user | `SubmitReview` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviews) |
-| 49 | `PUT` | `/api/v1/reviews/{id}` | user (author) | edit review | [Reviews & ratings](./ReviewsAndRatings.md#put-apiv1reviewsid) |
-| 50 | `POST` | `/api/v1/reviews/{id}/reply` | user (subject owner) | `ReviewReplied` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviewsidreply) |
-| 51 | `POST` | `/api/v1/reviews/{id}/report` | user | `ReviewReported` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviewsidreport) |
-| 52 | `GET` | `/api/v1/ratings/{subjectType}/{subjectId}` | public | `GetRatingSummary` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1ratingssubjecttypesubjectid) |
-| 53 | `GET` | `/api/v1/reviews?subjectType=&subjectId=` | public | `ListReviews` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1reviewssubjecttypesubjectid) |
-| 54 | `POST` | `/api/v1/admin/users/{id}/suspend` | admin | `SuspendUser` | [Admin](./Admin.md#post-apiv1adminusersidsuspend) |
-| 55 | `POST` | `/api/v1/admin/users/{id}/reinstate` | admin | `ReinstateUser` | [Admin](./Admin.md#post-apiv1adminusersidreinstate) |
-| 56 | `POST` | `/api/v1/admin/reviews/{id}/hide` | admin | hide review | [Admin](./Admin.md#post-apiv1adminreviewshide) |
-| 57 | `POST` | `/api/v1/admin/reviews/{id}/restore` | admin | restore review | [Admin](./Admin.md#post-apiv1adminreviewsrestore) |
+| 7 | `POST` | `/api/v1/menus` | host | `CreateMenu` | [Menus](./Menus.md#post-apiv1menus) |
+| 8 | `GET` | `/api/v1/menus` | host | `ListMyMenus` | [Menus](./Menus.md#get-apiv1menus) |
+| 9 | `GET` | `/api/v1/menus/{menuId}` | host | `GetMenu` | [Menus](./Menus.md#get-apiv1menusmenuid) |
+| 10 | `POST` | `/api/v1/menus/{menuId}/sections` | host | `AddMenuSection` | [Menus](./Menus.md#post-apiv1menusmenuidsections) |
+| 11 | `POST` | `/api/v1/menus/{menuId}/sections/{sectionId}/items` | host | `AddMenuItem` | [Menus](./Menus.md#post-apiv1menusmenuidsectionssectioniditems) |
+| 12 | `PUT` | `/api/v1/menus/{menuId}/sections/{sectionId}` | host | update section | [Menus](./Menus.md#put-apiv1menusmenuidsectionssectionid) |
+| 13 | `DELETE` | `/api/v1/menus/{menuId}/sections/{sectionId}` | host | remove section | [Menus](./Menus.md#delete-apiv1menusmenuidsectionssectionid) |
+| 14 | `PUT` | `/api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}` | host | update item | [Menus](./Menus.md#put-apiv1menusmenuidsectionssectioniditemsitemid) |
+| 15 | `DELETE` | `/api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}` | host | remove item | [Menus](./Menus.md#delete-apiv1menusmenuidsectionssectioniditemsitemid) |
+| 16 | `POST` | `/api/v1/menus/{menuId}/reorder` | host | `ReorderMenu` | [Menus](./Menus.md#post-apiv1menusmenuidreorder) |
+| 17 | `POST` | `/api/v1/menus/{menuId}/activate` | host | `ActivateMenu` | [Menus](./Menus.md#post-apiv1menusmenuidactivate) |
+| 18 | `POST` | `/api/v1/menus/{menuId}/archive` | host | `ArchiveMenu` | [Menus](./Menus.md#post-apiv1menusmenuidarchive) |
+| 19 | `POST` | `/api/v1/menus/{menuId}/clone` | host | `CloneMenu` | [Menus](./Menus.md#post-apiv1menusmenuidclone) |
+| 20 | `POST` | `/api/v1/dinners` | host | `DraftDinner` | [Dinners](./Dinners.md#post-apiv1dinners) |
+| 21 | `PUT` | `/api/v1/dinners/{id}/venue` | host | `SetDinnerVenue` | [Dinners](./Dinners.md#put-apiv1dinnersidvenue) |
+| 22 | `PUT` | `/api/v1/dinners/{id}/schedule` | host | `SetDinnerSchedule` | [Dinners](./Dinners.md#put-apiv1dinnersidschedule) |
+| 23 | `PUT` | `/api/v1/dinners/{id}/capacity-price` | host | `SetDinnerCapacityAndPrice` | [Dinners](./Dinners.md#put-apiv1dinnersidcapacity-price) |
+| 24 | `PUT` | `/api/v1/dinners/{id}/policies` | host | `SetDinnerPolicies` | [Dinners](./Dinners.md#put-apiv1dinnersidpolicies) |
+| 25 | `POST` | `/api/v1/dinners/{id}/publish` | host | `PublishDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidpublish) |
+| 26 | `POST` | `/api/v1/dinners/{id}/close-booking` | host | `CloseDinnerBooking` | [Dinners](./Dinners.md#post-apiv1dinnersidclose-booking) |
+| 27 | `POST` | `/api/v1/dinners/{id}/reopen-booking` | host | `ReopenDinnerBooking` | [Dinners](./Dinners.md#post-apiv1dinnersidreopen-booking) |
+| 28 | `POST` | `/api/v1/dinners/{id}/cancel` | host | `CancelDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidcancel) |
+| 29 | `POST` | `/api/v1/dinners/{id}/complete` | host | `CompleteDinner` | [Dinners](./Dinners.md#post-apiv1dinnersidcomplete) |
+| 30 | `GET` | `/api/v1/host/dinners` | host | host dinner queries | [Dinners](./Dinners.md#get-apiv1hostdinners) |
+| 31 | `GET` | `/api/v1/dinners/{id}/bookings` | host | bookings for a dinner | [Dinners](./Dinners.md#get-apiv1dinnersidbookings) |
+| 32 | `GET` | `/api/v1/discovery/dinners` | public | `SearchDinners` | [Discovery](./Discovery.md#get-apiv1discoverydinners) |
+| 33 | `GET` | `/api/v1/dinners/{id}` | public | `GetDinnerDetails` | [Discovery](./Discovery.md#get-apiv1dinnersid) |
+| 34 | `POST` | `/api/v1/dinners/{id}/quotes` | guest | `GetBookingQuote` | [Booking & billing](./Bookings.md#post-apiv1dinnersidquotes) |
+| 35 | `POST` | `/api/v1/bookings` | guest | `RequestBooking` | [Booking & billing](./Bookings.md#post-apiv1bookings) |
+| 36 | `GET` | `/api/v1/me/bookings` | guest | `ListMyBookings` | [Booking & billing](./Bookings.md#get-apiv1mebookings) |
+| 37 | `GET` | `/api/v1/bookings/{id}` | guest/host | `GetBooking` | [Booking & billing](./Bookings.md#get-apiv1bookingsid) |
+| 38 | `POST` | `/api/v1/bookings/{id}/cancel` | guest | `CancelBookingByGuest` | [Booking & billing](./Bookings.md#post-apiv1bookingsidcancel) |
+| 39 | `POST` | `/api/v1/bookings/{id}/approve` | host | `ApproveBooking` | [Booking & billing](./Bookings.md#post-apiv1bookingsidapprove) |
+| 40 | `POST` | `/api/v1/bookings/{id}/reject` | host | `RejectBooking` | [Booking & billing](./Bookings.md#post-apiv1bookingsidreject) |
+| 41 | `POST` | `/api/v1/bookings/{id}/no-show` | host | `RecordNoShow` | [Booking & billing](./Bookings.md#post-apiv1bookingsidno-show) |
+| 42 | `GET` | `/api/v1/me/review-opportunities` | user | `ListMyReviewOpportunities` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1mereview-opportunities) |
+| 43 | `POST` | `/api/v1/reviews` | user | `SubmitReview` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviews) |
+| 44 | `PUT` | `/api/v1/reviews/{id}` | user (author) | edit review | [Reviews & ratings](./ReviewsAndRatings.md#put-apiv1reviewsid) |
+| 45 | `POST` | `/api/v1/reviews/{id}/reply` | user (subject owner) | `ReviewReplied` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviewsidreply) |
+| 46 | `POST` | `/api/v1/reviews/{id}/report` | user | `ReviewReported` | [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviewsidreport) |
+| 47 | `GET` | `/api/v1/ratings/{subjectType}/{subjectId}` | public | `GetRatingSummary` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1ratingssubjecttypesubjectid) |
+| 48 | `GET` | `/api/v1/reviews?subjectType=&subjectId=` | public | `ListReviews` | [Reviews & ratings](./ReviewsAndRatings.md#get-apiv1reviewssubjecttypesubjectid) |
+| 49 | `POST` | `/api/v1/admin/users/{id}/suspend` | admin | `SuspendUser` | [Admin](./Admin.md#post-apiv1adminusersidsuspend) |
+| 50 | `POST` | `/api/v1/admin/users/{id}/reinstate` | admin | `ReinstateUser` | [Admin](./Admin.md#post-apiv1adminusersidreinstate) |
+| 51 | `POST` | `/api/v1/admin/reviews/{id}/hide` | admin | hide review | [Admin](./Admin.md#post-apiv1adminreviewshide) |
+| 52 | `POST` | `/api/v1/admin/reviews/{id}/restore` | admin | restore review | [Admin](./Admin.md#post-apiv1adminreviewsrestore) |
 
 ## Quick start (live endpoints only)
 
@@ -183,7 +184,7 @@ curl -i -X POST https://localhost:7070/api/v1/hosts/11111111-1111-4111-8111-1111
 
 ## Implementation status / roadmap
 
-Live today: Identity & Access (register/login/refresh/logout) and menu creation. The remaining 52 operations are design-level: Dinner, Discovery, Booking & Billing, Reviews & Ratings, Profiles, host-role grant, and Admin contexts. Delivery phases are in `blabladinner-domain-model.md` §12.2:
+Live today: Identity & Access (register/login/refresh/logout/host-role grant), Profiles, and menu creation. The remaining 47 operations are design-level: Dinner, Discovery, Booking & Billing, Reviews & Ratings, and Admin contexts. Delivery phases are in `blabladinner-domain-model.md` §12.2:
 
 - **MVP-1:** roles, profiles, menus, create/publish dinner
 - **MVP-2:** geo search, details, quotes, booking, cancellation

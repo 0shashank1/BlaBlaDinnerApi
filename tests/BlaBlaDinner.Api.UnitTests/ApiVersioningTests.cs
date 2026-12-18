@@ -12,7 +12,14 @@ public class ApiVersioningTests
     [Fact]
     public void Controllers_DeclareVersionOneAndVersionedRoutes()
     {
-        Type[] controllers = [typeof(AuthenticationController), typeof(MenusController)];
+        Type[] controllers =
+        [
+            typeof(AuthenticationController),
+            typeof(IdentityController),
+            typeof(MenusController),
+            typeof(ProfileController),
+            typeof(PublicHostProfileController)
+        ];
 
         foreach (var controller in controllers)
         {

@@ -8,5 +8,7 @@ public interface IHostProfileRepository
 {
     Task<HostProfile?> FindByIdAsync(HostId hostId, CancellationToken cancellationToken = default);
 
+    Task AddAsync(HostProfile profile, CancellationToken cancellationToken = default);
+
     Task SaveAsync(HostProfile profile, int expectedVersion, CancellationToken cancellationToken = default);
 }

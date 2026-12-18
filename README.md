@@ -58,6 +58,9 @@ URL-segment versioning is enabled; current routes are version `1.0`:
 - `POST /api/v1/auth/refresh` (requires JWT)
 - `POST /api/v1/auth/logout` (requires JWT)
 - `POST /api/v1/me/roles/host` (requires JWT)
+- `GET` / `PUT /api/v1/me/guest-profile` (requires `GUEST` JWT)
+- `GET` / `PUT /api/v1/me/host-profile` (requires `HOST` JWT)
+- `GET /api/v1/hosts/{hostId}` (public)
 - `POST /api/v1/hosts/{hostId}/menus` (requires JWT)
 
 Unversioned routes return `404`; responses include `api-supported-versions: 1.0`.

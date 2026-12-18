@@ -45,6 +45,9 @@ public static partial class Errors
         public static Error NotOwner =>
             Error.Conflict("Profile.NotOwner", "Only the owning user may update this profile.");
 
+        public static Error NotFound(string field) =>
+            Error.NotFound("Profile.NotFound", $"{field} is not found.");
+
         public static Error UnknownReliabilityEvent =>
             Error.Validation("Profile.UnknownReliabilityEvent", "Unknown reliability event type.");
     }
