@@ -60,7 +60,7 @@ public sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAcco
             .IsRequired()
             .HasConversion(
                 roles => roles.Select(role => role.Name).ToArray(),
-                names => names.Select(name => Enumeration.Rehydrate<Role>(name)).ToArray())
+                names => names.Select(name => Enumeration.Rehydrate<Role>(name)).ToList())
             .Metadata.SetValueComparer(CollectionComparers.For<Role>());
 
         builder.OwnsOne(account => account.Security, security =>

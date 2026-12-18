@@ -2,6 +2,10 @@
 @email = ada@example.com
 @password = password1
 
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMWEyODhlNS05MTU4LTc4NDctYWExMy04OWQ3N2UzOGI1N2YiLCJlbWFpbCI6ImFkYUBleGFtcGxlLmNvbSIsImp0aSI6IjAxYTI4OGViLTBlYzktNzAyOC04ODlkLTBlYWM0Mjg2NWEwZSIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkdVRVNUIiwiZXhwIjoxNzk3NTk0NTY2LCJpc3MiOiJCbGFCbGFEaW5uZXIiLCJhdWQiOiJCbGFCbGFEaW5uZXIifQ.5VQ80nKF99sT8XNBRVlROng2horJ2HPpFo2PllTC15M
+
+@refreshToken = eyJWIjoxLCJVaWQiOiIwMWEyODhlNTkxNTg3ODQ3YWExMzg5ZDc3ZTM4YjU3ZiIsIlNpZCI6IjAxYTI4OGViMGVjOTcwMjg4ODlkMGVhYzQyODY1YTBlIiwiRXhwIjoxNzk4MTk4MjM1LCJKdGkiOiIwMWEyODhlYjBlYzk3ZGI2OTdjYzQ2YjU2ODBmNmJmZSJ9.csjbr-aWKmLjGD1N81kIA88ykbZZHBmcQU93cgiaiZs
+
 ### Register
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/register
 Content-Type: application/json
@@ -23,6 +27,7 @@ Content-Type: application/json
   "password": "{{password}}",
   "device": "http-file"
 }
+
 
 ### Refresh (set @token and @refreshToken from a login response)
 POST {{BlaBlaDinner.Api_HostAddress}}/api/v1/auth/refresh
