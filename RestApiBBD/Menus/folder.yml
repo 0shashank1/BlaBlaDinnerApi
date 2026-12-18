@@ -1,0 +1,10 @@
+info:
+  name: Menus
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Menu authoring (create is live; the rest designed).
+  type: text/markdown

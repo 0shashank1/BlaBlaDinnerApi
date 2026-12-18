@@ -1,0 +1,237 @@
+info:
+  name: List reviews for a subject (designed)
+  type: http
+  seq: 2
+  tags:
+    - Reviews & Ratings
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/reviews"
+  params:
+    - name: subjectType
+      value: DINNER
+      type: query
+    - name: subjectType
+      value: HOST
+      type: query
+      disabled: true
+    - name: subjectType
+      value: MENU
+      type: query
+      disabled: true
+    - name: subjectType
+      value: GUEST
+      type: query
+      disabled: true
+    - name: subjectId
+      value: ""
+      type: query
+    - name: status
+      value: PUBLISHED
+      type: query
+    - name: status
+      value: HIDDEN
+      type: query
+      disabled: true
+    - name: limit
+      value: "20"
+      type: query
+    - name: cursor
+      value: ""
+      type: query
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Reviews.
+    request:
+      url: "{{baseUrl}}/api/v1/reviews"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: query
+        - name: subjectType
+          value: HOST
+          type: query
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: query
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: query
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: query
+        - name: status
+          value: PUBLISHED
+          type: query
+        - name: status
+          value: HIDDEN
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "id": "",
+                "bookingId": "",
+                "subject": {
+                  "type": "DINNER",
+                  "id": ""
+                },
+                "overall": 0,
+                "criteria": [
+                  {
+                    "criterion": "",
+                    "score": 0
+                  }
+                ],
+                "title": "",
+                "body": "",
+                "status": "PUBLISHED",
+                "version": 0,
+                "reply": {
+                  "body": "",
+                  "repliedAt": ""
+                },
+                "createdAt": ""
+              }
+            ],
+            "page": {
+              "nextCursor": "",
+              "limit": 0
+            }
+          }
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/reviews"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: query
+        - name: subjectType
+          value: HOST
+          type: query
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: query
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: query
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: query
+        - name: status
+          value: PUBLISHED
+          type: query
+        - name: status
+          value: HIDDEN
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/reviews"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: query
+        - name: subjectType
+          value: HOST
+          type: query
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: query
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: query
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: query
+        - name: status
+          value: PUBLISHED
+          type: query
+        - name: status
+          value: HIDDEN
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: "Design sketch: GET /api/v1/reviews?subjectType=&subjectId=."

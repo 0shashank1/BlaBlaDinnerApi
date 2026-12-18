@@ -1,0 +1,69 @@
+opencollection: 1.0.0
+
+info:
+  name: BlaBlaDinner API
+  version: "1"
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  auth:
+    type: bearer
+    token: "{{token}}"
+  variables:
+    - name: baseUrl
+      value: http://localhost:5117
+    - name: firstName
+      value: shashank
+    - name: lastName
+      value: kamoji
+    - name: email
+      value: sha@gmail.com
+    - name: password
+      value: shashank1729
+    - name: token
+      value: ""
+    - name: refreshToken
+      value: ""
+
+docs:
+  content: |
+    Complete HTTP API reference for BlaBlaDinner.
+
+    ## Implementation status
+    - **Live**: implemented by controllers in `Src/BlaBlaDinner.Api/Controllers/`.
+    - **Designed**: specified by the domain model but not implemented. Paths marked with `x-implementation-status: designed` return `404` on the running API today. They are included so the contract is complete and ready to implement.
+
+    ## Source of truth
+    - Live routes: `Src/BlaBlaDinner.Api/Controllers/`
+    - Error handling: `Src/BlaBlaDinner.Api/Common/Errors/BlaBlaDinnerProblemDetailsFactory.cs`, `Src/BlaBlaDinner.Api/Controllers/ApiController.cs`, `Src/BlaBlaDinner.Api/Controllers/ErrorsController.cs`
+    - Design sketch: `blabladinner-domain-model.md` §11, `Docs/DomainModels/Architecture.md` §10
+
+    ## Notes
+    - All routes use URL-segment API versioning at `/api/v1` (version `1.0`). Unversioned paths return `404`. Responses carry `api-supported-versions: 1.0`.
+    - Live create endpoints return **200 OK** (not 201) and no `Location` header.
+    - Domain validation failures are returned as **400** validation problem details with an `errors` dictionary. Non-validation domain failures are returned with the status mapped by `ErrorType` and an `errorCodes` array.
+    - The design sketch's `422`/`423`/top-level `code` error shape does not match the running factory.
+  type: text/markdown
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    openapi:
+      - sourceUrl: ../../../mine/projects/BlaBlaDinnerApi/Docs/Api/openapi.yaml
+        groupBy: tags
+        lastSyncDate: 2026-12-18T16:22:18.229Z
+        specHash: 5f6cd4917b5e9c24c72c93cb629939b8
+        autoCheck: true
+        autoCheckInterval: 5

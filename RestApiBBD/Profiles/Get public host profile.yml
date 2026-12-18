@@ -1,0 +1,121 @@
+info:
+  name: Get public host profile
+  type: http
+  seq: 5
+  tags:
+    - Profiles
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/hosts/:hostId"
+  params:
+    - name: hostId
+      value: ""
+      type: path
+      description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Public host profile.
+    request:
+      url: "{{baseUrl}}/api/v1/hosts/:hostId"
+      method: GET
+      params:
+        - name: hostId
+          value: ""
+          type: path
+          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: ""
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/hosts/:hostId"
+      method: GET
+      params:
+        - name: hostId
+          value: ""
+          type: path
+          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 404 Response
+    description: Resource not found.
+    request:
+      url: "{{baseUrl}}/api/v1/hosts/:hostId"
+      method: GET
+      params:
+        - name: hostId
+          value: ""
+          type: path
+          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/hosts/:hostId"
+      method: GET
+      params:
+        - name: hostId
+          value: ""
+          type: path
+          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: Live endpoint. Public read model of a host profile; no bearer token required.

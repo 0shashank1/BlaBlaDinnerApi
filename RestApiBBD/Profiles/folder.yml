@@ -1,0 +1,10 @@
+info:
+  name: Profiles
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Guest/host profile operations (live).
+  type: text/markdown

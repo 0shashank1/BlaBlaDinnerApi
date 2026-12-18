@@ -1,0 +1,10 @@
+info:
+  name: Reviews & Ratings
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Review opportunities, reviews, and ratings (designed).
+  type: text/markdown

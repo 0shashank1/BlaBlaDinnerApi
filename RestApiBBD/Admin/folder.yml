@@ -1,0 +1,10 @@
+info:
+  name: Admin
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Moderation operations (designed).
+  type: text/markdown

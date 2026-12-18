@@ -1,0 +1,162 @@
+info:
+  name: Get rating summary (designed)
+  type: http
+  seq: 7
+  tags:
+    - Reviews & Ratings
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/ratings/:subjectType/:subjectId"
+  params:
+    - name: subjectType
+      value: DINNER
+      type: path
+    - name: subjectType
+      value: HOST
+      type: path
+      disabled: true
+    - name: subjectType
+      value: MENU
+      type: path
+      disabled: true
+    - name: subjectType
+      value: GUEST
+      type: path
+      disabled: true
+    - name: subjectId
+      value: ""
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Rating summary.
+    request:
+      url: "{{baseUrl}}/api/v1/ratings/:subjectType/:subjectId"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: path
+        - name: subjectType
+          value: HOST
+          type: path
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: path
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: path
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "subject": {
+              "type": "DINNER",
+              "id": ""
+            },
+            "count": 0,
+            "average": 0,
+            "distribution": {
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            }
+          }
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/ratings/:subjectType/:subjectId"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: path
+        - name: subjectType
+          value: HOST
+          type: path
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: path
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: path
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: path
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/ratings/:subjectType/:subjectId"
+      method: GET
+      params:
+        - name: subjectType
+          value: DINNER
+          type: path
+        - name: subjectType
+          value: HOST
+          type: path
+          disabled: true
+        - name: subjectType
+          value: MENU
+          type: path
+          disabled: true
+        - name: subjectType
+          value: GUEST
+          type: path
+          disabled: true
+        - name: subjectId
+          value: ""
+          type: path
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

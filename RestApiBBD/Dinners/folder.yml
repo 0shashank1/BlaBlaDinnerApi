@@ -1,0 +1,10 @@
+info:
+  name: Dinners
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Dinner authoring and lifecycle (designed).
+  type: text/markdown

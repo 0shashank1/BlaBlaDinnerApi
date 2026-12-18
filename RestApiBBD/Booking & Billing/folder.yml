@@ -1,0 +1,10 @@
+info:
+  name: Booking & Billing
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Quotes, bookings, and host decisions (designed).
+  type: text/markdown

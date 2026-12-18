@@ -1,0 +1,44 @@
+info:
+  name: Internal exception-handler target
+  type: http
+  seq: 1
+  tags:
+    - Errors
+
+http:
+  method: GET
+  url: "{{baseUrl}}/error"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 500 Response
+    description: Unhandled exception.
+    request:
+      url: "{{baseUrl}}/error"
+      method: GET
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+            "title": "An unexpected error occurred.",
+            "status": 500,
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01"
+          }
+
+docs: |
+  Live but internal. Registered as `UseExceptionHandler("/error")` and hidden from API Explorer (`[ApiExplorerSettings(IgnoreApi = true)]`). Accepts any HTTP method.
+  Returns 500 ProblemDetails whose `title` is the raw exception message (or fallback) and includes `traceId`. It has no `errorCodes`.

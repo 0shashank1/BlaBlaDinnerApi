@@ -1,0 +1,320 @@
+info:
+  name: Search published dinners (designed)
+  type: http
+  seq: 1
+  tags:
+    - Discovery
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/discovery/dinners"
+  params:
+    - name: lat
+      value: "-90"
+      type: query
+    - name: lng
+      value: "-180"
+      type: query
+    - name: radiusKm
+      value: "0"
+      type: query
+    - name: from
+      value: ""
+      type: query
+      disabled: true
+    - name: to
+      value: ""
+      type: query
+      disabled: true
+    - name: slots
+      value: "1"
+      type: query
+      disabled: true
+    - name: maxPrice
+      value: "0"
+      type: query
+      disabled: true
+    - name: dietary
+      value: ""
+      type: query
+      disabled: true
+    - name: minRating
+      value: "1"
+      type: query
+      disabled: true
+    - name: sort
+      value: distance
+      type: query
+    - name: sort
+      value: startAt
+      type: query
+      disabled: true
+    - name: limit
+      value: "20"
+      type: query
+    - name: cursor
+      value: ""
+      type: query
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Search results.
+    request:
+      url: "{{baseUrl}}/api/v1/discovery/dinners"
+      method: GET
+      params:
+        - name: lat
+          value: "-90"
+          type: query
+        - name: lng
+          value: "-180"
+          type: query
+        - name: radiusKm
+          value: "0"
+          type: query
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: slots
+          value: "1"
+          type: query
+          disabled: true
+        - name: maxPrice
+          value: "0"
+          type: query
+          disabled: true
+        - name: dietary
+          value: ""
+          type: query
+          disabled: true
+        - name: minRating
+          value: "1"
+          type: query
+          disabled: true
+        - name: sort
+          value: distance
+          type: query
+        - name: sort
+          value: startAt
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "query": {
+              "point": {
+                "latitude": 0,
+                "longitude": 0
+              },
+              "radiusKm": 0,
+              "requiredSlots": 0,
+              "sort": ""
+            },
+            "results": [
+              {
+                "dinnerId": "",
+                "title": "",
+                "distanceMeters": 0,
+                "publicArea": {
+                  "locality": "",
+                  "approximatePoint": {
+                    "latitude": 0,
+                    "longitude": 0
+                  },
+                  "radiusMeters": 0
+                },
+                "startAt": "",
+                "timeZone": "",
+                "pricePerSlot": {
+                  "amount": 0,
+                  "currency": "INR"
+                },
+                "availableSlots": 0,
+                "bookingMode": "INSTANT",
+                "cuisineTags": [],
+                "dietaryTags": [],
+                "host": {
+                  "hostId": "",
+                  "displayName": "",
+                  "rating": {
+                    "average": 0,
+                    "count": 0
+                  },
+                  "verified": false
+                },
+                "dinnerRating": {
+                  "average": 0,
+                  "count": 0
+                },
+                "menuRating": {
+                  "average": 0,
+                  "count": 0
+                }
+              }
+            ],
+            "page": {
+              "nextCursor": "",
+              "limit": 0
+            }
+          }
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/discovery/dinners"
+      method: GET
+      params:
+        - name: lat
+          value: "-90"
+          type: query
+        - name: lng
+          value: "-180"
+          type: query
+        - name: radiusKm
+          value: "0"
+          type: query
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: slots
+          value: "1"
+          type: query
+          disabled: true
+        - name: maxPrice
+          value: "0"
+          type: query
+          disabled: true
+        - name: dietary
+          value: ""
+          type: query
+          disabled: true
+        - name: minRating
+          value: "1"
+          type: query
+          disabled: true
+        - name: sort
+          value: distance
+          type: query
+        - name: sort
+          value: startAt
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/discovery/dinners"
+      method: GET
+      params:
+        - name: lat
+          value: "-90"
+          type: query
+        - name: lng
+          value: "-180"
+          type: query
+        - name: radiusKm
+          value: "0"
+          type: query
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: slots
+          value: "1"
+          type: query
+          disabled: true
+        - name: maxPrice
+          value: "0"
+          type: query
+          disabled: true
+        - name: dietary
+          value: ""
+          type: query
+          disabled: true
+        - name: minRating
+          value: "1"
+          type: query
+          disabled: true
+        - name: sort
+          value: distance
+          type: query
+        - name: sort
+          value: startAt
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

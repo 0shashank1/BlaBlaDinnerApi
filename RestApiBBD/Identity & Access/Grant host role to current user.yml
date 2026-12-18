@@ -1,0 +1,116 @@
+info:
+  name: Grant host role to current user
+  type: http
+  seq: 1
+  tags:
+    - Identity & Access
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/me/roles/host"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Host role granted (or already present).
+    request:
+      url: "{{baseUrl}}/api/v1/me/roles/host"
+      method: POST
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "email": "",
+            "roles": [
+              "GUEST"
+            ],
+            "token": "",
+            "refreshToken": "",
+            "expiresAt": "",
+            "refreshTokenExpiresAt": ""
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/me/roles/host"
+      method: POST
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 409 Response
+    description: Domain conflict / invariant violation.
+    request:
+      url: "{{baseUrl}}/api/v1/me/roles/host"
+      method: POST
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/me/roles/host"
+      method: POST
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: Live endpoint. Grants HOST to the authenticated user (idempotent) and returns a fresh access/refresh token pair with updated role claims. No body; identity comes from the JWT `sub` claim.

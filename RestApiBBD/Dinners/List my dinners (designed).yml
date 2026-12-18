@@ -1,0 +1,272 @@
+info:
+  name: List my dinners (designed)
+  type: http
+  seq: 11
+  tags:
+    - Dinners
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/host/dinners"
+  params:
+    - name: status
+      value: DRAFT
+      type: query
+      disabled: true
+    - name: status
+      value: PUBLISHED
+      type: query
+      disabled: true
+    - name: status
+      value: BOOKING_CLOSED
+      type: query
+      disabled: true
+    - name: status
+      value: COMPLETED
+      type: query
+      disabled: true
+    - name: status
+      value: CANCELLED
+      type: query
+      disabled: true
+    - name: from
+      value: ""
+      type: query
+      disabled: true
+    - name: to
+      value: ""
+      type: query
+      disabled: true
+    - name: limit
+      value: "20"
+      type: query
+    - name: cursor
+      value: ""
+      type: query
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Host dinners.
+    request:
+      url: "{{baseUrl}}/api/v1/host/dinners"
+      method: GET
+      params:
+        - name: status
+          value: DRAFT
+          type: query
+          disabled: true
+        - name: status
+          value: PUBLISHED
+          type: query
+          disabled: true
+        - name: status
+          value: BOOKING_CLOSED
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "id": "",
+                "hostId": "",
+                "menuId": "",
+                "title": "",
+                "description": "",
+                "status": "DRAFT",
+                "version": 0,
+                "startAt": "",
+                "endAt": "",
+                "timeZone": "",
+                "bookingClosesAt": "",
+                "capacity": {
+                  "totalSlots": 0,
+                  "minSlotsPerBooking": 0,
+                  "maxSlotsPerBooking": 0
+                },
+                "availableSlots": 0,
+                "pricePerSlot": {
+                  "amount": 0,
+                  "currency": "INR"
+                },
+                "pricingVersion": 0,
+                "bookingPolicy": {
+                  "mode": "INSTANT",
+                  "approvalTimeoutHours": 0
+                },
+                "cancellationPolicy": {
+                  "type": "FLEXIBLE",
+                  "freeCancellationHoursBeforeStart": 0
+                },
+                "publicArea": {
+                  "locality": "",
+                  "approximatePoint": {
+                    "latitude": 0,
+                    "longitude": 0
+                  },
+                  "radiusMeters": 0
+                }
+              }
+            ],
+            "page": {
+              "nextCursor": "",
+              "limit": 0
+            }
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/host/dinners"
+      method: GET
+      params:
+        - name: status
+          value: DRAFT
+          type: query
+          disabled: true
+        - name: status
+          value: PUBLISHED
+          type: query
+          disabled: true
+        - name: status
+          value: BOOKING_CLOSED
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/host/dinners"
+      method: GET
+      params:
+        - name: status
+          value: DRAFT
+          type: query
+          disabled: true
+        - name: status
+          value: PUBLISHED
+          type: query
+          disabled: true
+        - name: status
+          value: BOOKING_CLOSED
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

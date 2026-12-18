@@ -1,0 +1,106 @@
+info:
+  name: List my review opportunities (designed)
+  type: http
+  seq: 1
+  tags:
+    - Reviews & Ratings
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/me/review-opportunities"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Review opportunities.
+    request:
+      url: "{{baseUrl}}/api/v1/me/review-opportunities"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "bookingId": "",
+                "reviewWindow": {
+                  "opensAt": "",
+                  "closesAt": ""
+                },
+                "slots": [
+                  {
+                    "slotId": "",
+                    "reviewer": {
+                      "userId": "",
+                      "role": "GUEST"
+                    },
+                    "subject": {
+                      "type": "DINNER",
+                      "id": ""
+                    },
+                    "status": "OPEN",
+                    "reviewId": ""
+                  }
+                ]
+              }
+            ]
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/me/review-opportunities"
+      method: GET
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/me/review-opportunities"
+      method: GET
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

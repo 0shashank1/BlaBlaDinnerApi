@@ -1,0 +1,176 @@
+info:
+  name: Register a new user
+  type: http
+  seq: 1
+  tags:
+    - Authentication
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "firstName": "{{firstName}}", 
+        "lastName": "{{lastName}}",
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+
+runtime:
+  variables:
+    - name: baseUrl
+      value: http://localhost:5117
+  scripts:
+    - type: after-response
+      code: |-
+        const response = res.getBody();
+
+        bru.setVar("token", response.token);
+        bru.setVar("refreshToken", response.refreshToken);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Account created and JWT issued.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/register"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "firstName": "Ada",
+            "lastName": "Lovelace",
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "019b4c2e-0000-7000-8000-000000000001",
+            "email": "ada@example.com",
+            "roles": [
+              "GUEST"
+            ],
+            "token": "eyJhbGciOiJIUzI1NiIs...",
+            "refreshToken": "eyJ2IjoxLCJ1aWQiOi...",
+            "expiresAt": "2026-12-18T12:15:00Z",
+            "refreshTokenExpiresAt": "2026-12-25T12:00:00Z"
+          }
+  - name: 400 Response
+    description: Validation failure (MVC/FluentValidation/domain value object).
+    request:
+      url: "{{baseUrl}}/api/v1/auth/register"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "firstName": "Ada",
+            "lastName": "Lovelace",
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "errors": {
+              "Email": [
+                "'Email' must not be empty."
+              ]
+            },
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01"
+          }
+  - name: 409 Response
+    description: Email already registered.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/register"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "firstName": "Ada",
+            "lastName": "Lovelace",
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+            "title": "Email is already in use.",
+            "status": 409,
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01",
+            "errorCodes": [
+              "IAM.DuplicateEmail"
+            ]
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/register"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "firstName": "Ada",
+            "lastName": "Lovelace",
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: |
+  Live endpoint. Creates a `UserAccount` with status `ACTIVE` and role `GUEST`, a `GuestProfile`, a session, hashes the password with PBKDF2-SHA256, and returns a signed token pair.
+  The endpoint is anonymous; it does not require an Authorization header.

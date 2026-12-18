@@ -1,0 +1,10 @@
+info:
+  name: Authentication
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: User registration and login (live).
+  type: text/markdown

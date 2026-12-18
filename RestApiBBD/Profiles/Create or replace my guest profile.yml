@@ -1,0 +1,240 @@
+info:
+  name: Create or replace my guest profile
+  type: http
+  seq: 2
+  tags:
+    - Profiles
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/me/guest-profile"
+  body:
+    type: json
+    data: |-
+      {
+        "displayName": "kamoji shashank",
+        "bio": "hi there i am shashank",
+        "dietaryPreferences": [],
+        "allergies": [],
+        "homeBase": {
+          "city": "hyderabad",
+          "region": "somwehere",
+          "countryCode": "91"
+        }
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Updated profile.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: ""
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 403 Response
+    description: Authenticated but not authorized.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 409 Response
+    description: Domain conflict / invariant violation.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/me/guest-profile"
+      method: PUT
+      body:
+        type: json
+        data: |-
+          {
+            "displayName": "",
+            "bio": "",
+            "dietaryPreferences": [],
+            "allergies": [],
+            "homeBase": {
+              "city": "",
+              "region": "",
+              "countryCode": ""
+            }
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: Live endpoint. Full replacement of the caller's guest profile; owner id comes from the bearer token.

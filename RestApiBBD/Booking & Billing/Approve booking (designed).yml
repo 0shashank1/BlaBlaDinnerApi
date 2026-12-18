@@ -1,0 +1,224 @@
+info:
+  name: Approve booking (designed)
+  type: http
+  seq: 6
+  tags:
+    - Booking & Billing
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/bookings/:id/approve"
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Booking approved.
+    request:
+      url: "{{baseUrl}}/api/v1/bookings/:id/approve"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "dinnerId": "",
+            "hostId": "",
+            "guestId": "",
+            "status": "REQUESTED",
+            "version": 0,
+            "slots": 0,
+            "attendees": [
+              {
+                "displayName": "",
+                "dietaryNote": "",
+                "isPrimary": false
+              }
+            ],
+            "bill": {
+              "currency": "",
+              "lines": [
+                {
+                  "code": "SEAT",
+                  "description": "",
+                  "quantity": 0,
+                  "unitAmount": "",
+                  "rate": 0,
+                  "amount": {
+                    "amount": 0,
+                    "currency": "INR"
+                  }
+                }
+              ],
+              "subtotal": {
+                "amount": 0,
+                "currency": "INR"
+              },
+              "platformFee": {
+                "amount": 0,
+                "currency": "INR"
+              },
+              "tax": {
+                "amount": 0,
+                "currency": "INR"
+              },
+              "total": {
+                "amount": 0,
+                "currency": "INR"
+              },
+              "paymentMode": "PAY_ON_ARRIVAL"
+            },
+            "bookingMode": "INSTANT",
+            "dinnerTiming": {
+              "startAt": "",
+              "timeZone": ""
+            },
+            "cancellationPolicy": {
+              "type": "FLEXIBLE",
+              "freeCancellationHoursBeforeStart": 0
+            },
+            "approvalDeadline": "",
+            "decision": {
+              "decidedAt": "",
+              "decidedBy": "",
+              "reason": ""
+            },
+            "cancellation": {
+              "cancelledAt": "",
+              "cancelledBy": "",
+              "reason": "",
+              "late": false
+            },
+            "guestNote": ""
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/bookings/:id/approve"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 409 Response
+    description: Domain conflict / invariant violation.
+    request:
+      url: "{{baseUrl}}/api/v1/bookings/:id/approve"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/bookings/:id/approve"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

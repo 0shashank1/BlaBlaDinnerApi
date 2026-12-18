@@ -1,0 +1,4 @@
+name: Local HTTPS (launch profile)
+variables:
+  - name: baseUrl
+    value: https://localhost:7070

@@ -1,0 +1,10 @@
+info:
+  name: Identity & Access
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Session and role operations (live).
+  type: text/markdown

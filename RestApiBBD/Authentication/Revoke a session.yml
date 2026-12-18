@@ -1,0 +1,176 @@
+info:
+  name: Revoke a session
+  type: http
+  seq: 4
+  tags:
+    - Authentication
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/auth/logout"
+  body:
+    type: json
+    data: |-
+      {
+        "refreshToken": "{{refreshToken}}",
+        "all": false
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const isrevoked = res.getBody().revoked;
+        if(isrevoked){
+          bru.setVar("token", "");
+          bru.setVar("refreshToken", "");  
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Revocation result.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/logout"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "refreshToken": "",
+            "all": false
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "revoked": false
+          }
+  - name: 400 Response
+    description: Validation failure.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/logout"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "refreshToken": "",
+            "all": false
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: ""
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/logout"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "refreshToken": "",
+            "all": false
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 404 Response
+    description: Resource not found.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/logout"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "refreshToken": "",
+            "all": false
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/logout"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "refreshToken": "",
+            "all": false
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: |
+  Live endpoint. Requires `Authorization: Bearer <token>`. Revokes the session embedded in the refresh token,
+  or every session when `all` is true. Returns `{ "revoked": false }` when the session was already revoked.

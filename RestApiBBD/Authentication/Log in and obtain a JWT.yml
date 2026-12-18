@@ -1,0 +1,191 @@
+info:
+  name: Log in and obtain a JWT
+  type: http
+  seq: 2
+  tags:
+    - Authentication
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/auth/login"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const response = res.getBody();
+
+        bru.setVar("token", response.token);
+        bru.setVar("refreshToken", response.refreshToken);
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Authenticated.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/login"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "email": "",
+            "roles": [
+              "GUEST"
+            ],
+            "token": "",
+            "refreshToken": "",
+            "expiresAt": "",
+            "refreshTokenExpiresAt": ""
+          }
+  - name: invalidCredentials
+    request:
+      url: "{{baseUrl}}/api/v1/auth/login"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "errors": {
+              "Auth.InvalidCredentials": [
+                "Invalid credentials."
+              ]
+            },
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01"
+          }
+  - name: locked
+    request:
+      url: "{{baseUrl}}/api/v1/auth/login"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+            "title": "Account is temporarily locked after repeated failed logins.",
+            "status": 409,
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01",
+            "errorCodes": [
+              "IAM.AccountLocked"
+            ]
+          }
+  - name: suspended
+    request:
+      url: "{{baseUrl}}/api/v1/auth/login"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+            "title": "Suspended accounts cannot authenticate or start sessions.",
+            "status": 409,
+            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01",
+            "errorCodes": [
+              "IAM.Suspended"
+            ]
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/auth/login"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "email": "ada@example.com",
+            "password": "correct horse battery staple"
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+
+docs: |
+  Live endpoint. Looks up the account, verifies the password hash, records failures/lockout through `UserAccount.Authenticate`, starts a session, and returns a fresh token pair.
+  Invalid credentials are modeled as a domain validation error and therefore return **400** (not 401).

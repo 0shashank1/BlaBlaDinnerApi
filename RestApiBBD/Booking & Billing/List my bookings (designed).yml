@@ -1,0 +1,367 @@
+info:
+  name: List my bookings (designed)
+  type: http
+  seq: 3
+  tags:
+    - Booking & Billing
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/me/bookings"
+  params:
+    - name: status
+      value: REQUESTED
+      type: query
+      disabled: true
+    - name: status
+      value: PENDING_HOST_APPROVAL
+      type: query
+      disabled: true
+    - name: status
+      value: CONFIRMED
+      type: query
+      disabled: true
+    - name: status
+      value: REJECTED
+      type: query
+      disabled: true
+    - name: status
+      value: EXPIRED
+      type: query
+      disabled: true
+    - name: status
+      value: CANCELLED_BY_GUEST
+      type: query
+      disabled: true
+    - name: status
+      value: CANCELLED_BY_HOST
+      type: query
+      disabled: true
+    - name: status
+      value: NO_SHOW
+      type: query
+      disabled: true
+    - name: status
+      value: COMPLETED
+      type: query
+      disabled: true
+    - name: from
+      value: ""
+      type: query
+      disabled: true
+    - name: to
+      value: ""
+      type: query
+      disabled: true
+    - name: limit
+      value: "20"
+      type: query
+    - name: cursor
+      value: ""
+      type: query
+      disabled: true
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: My bookings.
+    request:
+      url: "{{baseUrl}}/api/v1/me/bookings"
+      method: GET
+      params:
+        - name: status
+          value: REQUESTED
+          type: query
+          disabled: true
+        - name: status
+          value: PENDING_HOST_APPROVAL
+          type: query
+          disabled: true
+        - name: status
+          value: CONFIRMED
+          type: query
+          disabled: true
+        - name: status
+          value: REJECTED
+          type: query
+          disabled: true
+        - name: status
+          value: EXPIRED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_GUEST
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_HOST
+          type: query
+          disabled: true
+        - name: status
+          value: NO_SHOW
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "items": [
+              {
+                "id": "",
+                "dinnerId": "",
+                "hostId": "",
+                "guestId": "",
+                "status": "REQUESTED",
+                "version": 0,
+                "slots": 0,
+                "attendees": [
+                  {
+                    "displayName": "",
+                    "dietaryNote": "",
+                    "isPrimary": false
+                  }
+                ],
+                "bill": {
+                  "currency": "",
+                  "lines": [
+                    {
+                      "code": "SEAT",
+                      "description": "",
+                      "quantity": 0,
+                      "unitAmount": "",
+                      "rate": 0,
+                      "amount": {
+                        "amount": 0,
+                        "currency": "INR"
+                      }
+                    }
+                  ],
+                  "subtotal": {
+                    "amount": 0,
+                    "currency": "INR"
+                  },
+                  "platformFee": {
+                    "amount": 0,
+                    "currency": "INR"
+                  },
+                  "tax": {
+                    "amount": 0,
+                    "currency": "INR"
+                  },
+                  "total": {
+                    "amount": 0,
+                    "currency": "INR"
+                  },
+                  "paymentMode": "PAY_ON_ARRIVAL"
+                },
+                "bookingMode": "INSTANT",
+                "dinnerTiming": {
+                  "startAt": "",
+                  "timeZone": ""
+                },
+                "cancellationPolicy": {
+                  "type": "FLEXIBLE",
+                  "freeCancellationHoursBeforeStart": 0
+                },
+                "approvalDeadline": "",
+                "decision": {
+                  "decidedAt": "",
+                  "decidedBy": "",
+                  "reason": ""
+                },
+                "cancellation": {
+                  "cancelledAt": "",
+                  "cancelledBy": "",
+                  "reason": "",
+                  "late": false
+                },
+                "guestNote": ""
+              }
+            ],
+            "page": {
+              "nextCursor": "",
+              "limit": 0
+            }
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/me/bookings"
+      method: GET
+      params:
+        - name: status
+          value: REQUESTED
+          type: query
+          disabled: true
+        - name: status
+          value: PENDING_HOST_APPROVAL
+          type: query
+          disabled: true
+        - name: status
+          value: CONFIRMED
+          type: query
+          disabled: true
+        - name: status
+          value: REJECTED
+          type: query
+          disabled: true
+        - name: status
+          value: EXPIRED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_GUEST
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_HOST
+          type: query
+          disabled: true
+        - name: status
+          value: NO_SHOW
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/me/bookings"
+      method: GET
+      params:
+        - name: status
+          value: REQUESTED
+          type: query
+          disabled: true
+        - name: status
+          value: PENDING_HOST_APPROVAL
+          type: query
+          disabled: true
+        - name: status
+          value: CONFIRMED
+          type: query
+          disabled: true
+        - name: status
+          value: REJECTED
+          type: query
+          disabled: true
+        - name: status
+          value: EXPIRED
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_GUEST
+          type: query
+          disabled: true
+        - name: status
+          value: CANCELLED_BY_HOST
+          type: query
+          disabled: true
+        - name: status
+          value: NO_SHOW
+          type: query
+          disabled: true
+        - name: status
+          value: COMPLETED
+          type: query
+          disabled: true
+        - name: from
+          value: ""
+          type: query
+          disabled: true
+        - name: to
+          value: ""
+          type: query
+          disabled: true
+        - name: limit
+          value: "20"
+          type: query
+        - name: cursor
+          value: ""
+          type: query
+          disabled: true
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 0,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

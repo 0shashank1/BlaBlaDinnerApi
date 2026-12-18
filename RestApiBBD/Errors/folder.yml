@@ -1,0 +1,10 @@
+info:
+  name: Errors
+  type: folder
+
+request:
+  auth: inherit
+
+docs:
+  content: Internal exception-handler target.
+  type: text/markdown
