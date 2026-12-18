@@ -3,164 +3,163 @@
 Controller: `Src/BlaBlaDinner.Api/Controllers/AuthenticationController.cs`
 Contracts: `Src/BlaBlaDinner.Contracts/Authentication/`
 
-Both endpoints are anonymous (`[AllowAnonymous]` overrides the `[Authorize]` inherited from `ApiController`). Both return **200 OK** with the same `AuthenticationResponse` shape. There is no refresh-token endpoint, session id, or token-expiry field in the response.
+All routes are under `/auth`.
+
+| Route | Auth | Purpose |
+|---|---|---|
+| `POST /auth/register` | anonymous | create account + guest profile, start a session, issue token pair |
+| `POST /auth/login` | anonymous | authenticate, start a session, issue token pair |
+| `POST /auth/refresh` | bearer token | rotate the refresh token and issue a new token pair |
+| `POST /auth/logout` | bearer token | revoke one session or all sessions |
+
+`register` and `login` carry `[AllowAnonymous]`. `refresh` and `logout` inherit `[Authorize]` from `ApiController`: the user id comes from the JWT `sub` claim, never from the request body.
 
 ## Shared response: `AuthenticationResponse`
 
 Mapped from `AuthenticationResult` by `AuthenticationMappingConfig`.
 
-| Field | Type | Source | Notes |
-|---|---|---|---|
-| `id` | `Guid` (JSON string) | `User.Id.Value` | New UUID v7 |
-| `email` | `string` | `User.Email.Value` | Normalized (trimmed/lower-cased) |
-| `roles` | `string[]` | each role's `Name` | Registration always yields `["GUEST"]` |
-| `token` | `string` | JWT issued by `JwtTokenGenerator` | Send as `Authorization: Bearer <token>` |
+| Field | Type | Notes |
+|---|---|---|
+| `id` | `Guid` (JSON string) | user id (UUID v7) |
+| `email` | `string` | normalized (trimmed/lower-cased) |
+| `roles` | `string[]` | role names; registration yields `["GUEST"]` |
+| `token` | `string` | short-lived HS256 JWT; send as `Authorization: Bearer <token>` |
+| `refreshToken` | `string` | opaque, signed, self-describing refresh token |
+| `expiresAt` | UTC `DateTime` | access-token expiry (15 minutes by default) |
+| `refreshTokenExpiresAt` | UTC `DateTime` | refresh-token/session expiry (7 days) |
 
 ```json
 {
   "id": "019b4c2e-...",
   "email": "ada@example.com",
   "roles": ["GUEST"],
-  "token": "eyJhbGciOiJIUzI1NiIs..."
+  "token": "eyJhbGciOiJIUzI1NiIs...",
+  "refreshToken": "eyJ2IjoxLCJ1aWQiOi...",
+  "expiresAt": "2026-12-18T12:15:00Z",
+  "refreshTokenExpiresAt": "2026-12-25T12:00:00Z"
 }
 ```
+
+The JWT carries `sub`, `email`, `jti` (the session id), and role claims. Only the SHA-256 hash of the refresh token is stored on `UserAccount.Sessions`; the token itself embeds a signed session id so reuse can be linked back to the session family.
 
 ---
 
 ## `POST /auth/register`
 
-Creates a `UserAccount` with status `ACTIVE` and role `GUEST`, hashes the password with Argon2id, persists the account, then returns a signed JWT.
+Creates an `ACTIVE` `UserAccount` with role `GUEST`, a `GuestProfile` whose display name is `firstName + " " + lastName`, a seven-day session, and a signed token pair.
 
 ### Request
 
-`RegisterRequest` (`RegisterRequest.cs:3-8`), JSON body:
-
 | Field | Type | Required | Validation |
 |---|---|---|---|
-| `firstName` | `string` | yes | `NotEmpty()` (FluentValidation) |
-| `lastName` | `string` | yes | `NotEmpty()` (FluentValidation) |
-| `email` | `string` | yes | `NotEmpty()`; then domain `EmailAddress.Create` |
-| `password` | `string` | yes | `NotEmpty()`; then hashed by `IPasswordHasher` |
-
-No DataAnnotations are present; missing/null JSON values are caught by MVC's implicit-required validation. There is no email-format check beyond the domain value object, and no password-strength or length requirement.
+| `firstName` | `string` | yes | `NotEmpty`, max 24 chars |
+| `lastName` | `string` | yes | `NotEmpty`, max 24 chars |
+| `email` | `string` | yes | `NotEmpty`, email format, then `EmailAddress.Create` |
+| `password` | `string` | yes | at least 8 chars, must contain a letter and a digit |
+| `device` | `string?` | no | max 200 chars; defaults to `registration` |
 
 ```json
 {
   "firstName": "Ada",
   "lastName": "Lovelace",
   "email": "ada@example.com",
-  "password": "correct horse battery staple"
+  "password": "password1",
+  "device": "web"
 }
 ```
 
 ### Responses
 
-| Status | Meaning | Response shape |
-|---|---|---|
-| 200 | Account created | `AuthenticationResponse` |
-| 400 | Validation failure | `ValidationProblemDetails` with `errors` |
-| 409 | Email already registered | ProblemDetails with `errorCodes: ["IAM.DuplicateEmail"]` |
-| 500 | Unhandled exception | ProblemDetails from `/error` |
-
-### Errors
-
-| Condition | Code | Status | Where `errors` key |
-|---|---|---|---|
-| Missing/empty `firstName`, `lastName`, `email`, or `password` | FluentValidation property name | 400 | `FirstName`, `LastName`, `Email`, `Password` |
-| Email empty/invalid (domain) | `IAM.Required` / `IAM.Invalid` | 400 | `IAM.Required` / `IAM.Invalid` |
-| Email already in use | `IAM.DuplicateEmail` | 409 | n/a — `errorCodes` extension |
-| Password hash empty (defensive) | `IAM.Required` | 400 | `IAM.Required` |
-
-Example conflict (409):
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-  "title": "Email is already in use.",
-  "status": 409,
-  "traceId": "00-9c1f...-01",
-  "errorCodes": ["IAM.DuplicateEmail"]
-}
-```
-
-Example validation failure (400):
-
-```json
-{
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-  "title": "One or more validation errors occurred.",
-  "status": 400,
-  "errors": {
-    "Email": ["'Email' must not be empty."]
-  },
-  "traceId": "00-9c1f...-01"
-}
-```
-
-### Notes
-
-- Email normalization happens before the duplicate check, so `Ada@Example.com` and `ada@example.com` collide.
-- The response JWT carries `sub`, `email`, `jti`, and role claims; configured `JwtSettings` controls issuer, audience, secret, and expiry.
-- A 201/`Location` header is not returned.
+| Status | Meaning |
+|---|---|
+| 200 | Account, profile, and session created; token pair returned |
+| 400 | Validation failure |
+| 409 | Email already registered (`IAM.DuplicateEmail`) |
+| 500 | Unhandled exception |
 
 ---
 
 ## `POST /auth/login`
 
-Looks up the account, verifies the password hash, records failures/lockout through `UserAccount.Authenticate`, saves changes, and returns a fresh JWT.
+Verifies credentials through `IPasswordHasher`, records failures/lockout via `UserAccount.Authenticate`, starts a new session, and returns a token pair.
 
 ### Request
 
-`LoginRequest` (`LoginRequest.cs:3-6`), JSON body:
+| Field | Type | Required |
+|---|---|---|
+| `email` | `string` | yes |
+| `password` | `string` | yes |
+| `device` | `string?` | no; defaults to `login` |
 
-| Field | Type | Required | Validation |
-|---|---|---|---|
-| `email` | `string` | yes | `NotEmpty()`; then domain `EmailAddress.Create` |
-| `password` | `string` | yes | `NotEmpty()` |
+### Responses
+
+| Status | Meaning |
+|---|---|
+| 200 | Authenticated; token pair returned |
+| 400 | Validation failure or invalid credentials |
+| 409 | Account suspended or locked |
+| 500 | Unhandled exception |
+
+Unknown accounts and wrong passwords both return `Auth.InvalidCredentials` (400) to avoid account enumeration. A wrong password still increments the failure counter and can lock the account for 15 minutes after 5 failures.
+
+---
+
+## `POST /auth/refresh`
+
+Requires `Authorization: Bearer <token>` and a refresh token in the body. The access token provides the user id; the refresh token embeds the session id. Tokens rotate on every successful refresh.
+
+### Request
 
 ```json
-{
-  "email": "ada@example.com",
-  "password": "correct horse battery staple"
-}
+{ "refreshToken": "<token from register/login/refresh>" }
 ```
 
 ### Responses
 
-| Status | Meaning | Response shape |
-|---|---|---|
-| 200 | Authenticated | `AuthenticationResponse` |
-| 400 | Validation failure or invalid credentials | `ValidationProblemDetails` with `errors` |
-| 409 | Account suspended or locked | ProblemDetails with `errorCodes` |
-| 500 | Unhandled exception | ProblemDetails from `/error` |
+| Status | Meaning |
+|---|---|
+| 200 | New `AuthenticationResponse` with rotated tokens |
+| 400 | Missing refresh token |
+| 401 | Missing/invalid access token or invalid/expired refresh token |
+| 404 | Session not found on the account |
+| 409 | Session revoked or expired; the whole session family is revoked |
+| 500 | Unhandled exception |
 
-### Errors
+A reused rotated token still validates cryptographically, but its session is already revoked; the handler revokes every open session on that account before returning `IAM.SessionNotActive` (409).
 
-| Condition | Code | Status | Where |
-|---|---|---|---|
-| Missing/empty `email` or `password` | FluentValidation property name | 400 | `errors` key `Email` / `Password` |
-| Malformed email, unknown account, or wrong password | `Auth.InvalidCredentials` | **400** | `errors` key `Auth.InvalidCredentials`, message `Invalid credentials.` |
-| Account suspended | `IAM.Suspended` | 409 | `errorCodes: ["IAM.Suspended"]` |
-| Account locked after repeated failures | `IAM.AccountLocked` | 409 | `errorCodes: ["IAM.AccountLocked"]` |
+---
 
-> `Auth.InvalidCredentials` is defined as `Error.Validation`, so a bad login returns **400**, not 401. A 401 is only produced by the authorization middleware when a protected route is called without a valid bearer token.
+## `POST /auth/logout`
 
-Bad-credentials example (400):
+Requires `Authorization: Bearer <token>` and a refresh token in the body.
+
+### Request
 
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-  "title": "One or more validation errors occurred.",
-  "status": 400,
-  "errors": {
-    "Auth.InvalidCredentials": ["Invalid credentials."]
-  },
-  "traceId": "00-9c1f...-01"
+  "refreshToken": "<token of the session to revoke>",
+  "all": false
 }
 ```
 
-### Notes
+`all: true` revokes every session on the account. The access token is not invalidated by logout; clients must discard it locally.
 
-- A failed password attempt still increments the account's failure counter and can lock it; the response remains the same `Auth.InvalidCredentials` 400 until the lock is reached, after which it becomes `IAM.AccountLocked` 409.
-- The returned token has no refresh token, session identifier, or explicit expiry field.
-- See [Error handling](./ErrorHandling.md) for the ProblemDetails factory behavior and `traceId`.
+### Response
+
+```json
+{ "revoked": true }
+```
+
+`revoked` is `false` when the requested session was already revoked and no new revocation occurred.
+
+### Responses
+
+| Status | Meaning |
+|---|---|
+| 200 | `LogoutResponse` |
+| 400 | Missing refresh token |
+| 401 | Missing/invalid access token or invalid/expired refresh token |
+| 404 | Session not found on the account |
+| 500 | Unhandled exception |
+
+See [Error handling](./ErrorHandling.md) for ProblemDetails behavior.

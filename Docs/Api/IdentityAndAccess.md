@@ -1,16 +1,16 @@
-# Identity & access endpoints (designed)
+# Identity & access endpoints
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These operations are specified in `blabladinner-domain-model.md` §11 / `Docs/DomainModels/Architecture.md` §10 and backed by the `UserAccount` aggregate (`blabladinner-domain-model.md` §6.3), but there is no controller, Contracts DTO, or Application handler for them. Calling these routes against the running API returns `404`.
+> **Status: refresh/logout IMPLEMENTED; host-role grant DESIGNED.** Refresh and logout are live at `POST /auth/refresh` and `POST /auth/logout` (no `/api/v1` prefix) and are documented in full in [Authentication](./Authentication.md). The design-path anchors below are retained for link stability; the domain model uses `/api/v1`, while live routes follow the project's no-prefix convention.
 
 Domain context:
 
-- `Src/BlaBlaDinner.Domain/UserAggregate/UserAccount.cs` implements `authenticate`, `startSession`, `rotateSession`, `revokeSession`, `revokeAllSessions`, `grantHostRole`, `suspend`, and `reinstate`.
+- `Src/BlaBlaDinner.Domain/IdentityAndAccess/UserAccountAggregate/UserAccount.cs` implements `authenticate`, `startSession`, `rotateSession`, `revokeSession`, `revokeAllSessions`, `grantHostRole`, `suspend`, and `reinstate`.
 - Error codes come from `Src/BlaBlaDinner.Domain/Common/Errors/Errors.BoundedContexts.cs` (`Errors.IdentityAndAccess`).
-- Live `POST /auth/register` and `POST /auth/login` are documented in [Authentication](./Authentication.md). The live login response has **no refresh token, session id, or expiry**, so the two endpoints below require a new response contract before they can be wired.
+- `POST /auth/register` and `POST /auth/login` now issue an access token, a signed opaque refresh token, and both expiries; see [Authentication](./Authentication.md).
 
 <a id="post-apiv1authrefresh"></a>
 
-## `POST /api/v1/auth/refresh`
+## `POST /auth/refresh` (`/api/v1/auth/refresh` in the design model)
 
 Rotates a refresh token and issues a new access/refresh token pair. Maps to `RefreshSession`.
 
@@ -46,7 +46,7 @@ Rotates a refresh token and issues a new access/refresh token pair. Maps to `Ref
 }
 ```
 
-`refreshToken` and `expiresAt` are **new fields**; the current `AuthenticationResponse` does not contain them.
+`refreshToken`, `expiresAt`, and `refreshTokenExpiresAt` are part of the live `AuthenticationResponse`.
 
 ### Errors
 
@@ -66,7 +66,7 @@ Rotates a refresh token and issues a new access/refresh token pair. Maps to `Ref
 
 <a id="post-apiv1authlogout"></a>
 
-## `POST /api/v1/auth/logout`
+## `POST /auth/logout` (`/api/v1/auth/logout` in the design model)
 
 Revokes a session. Maps to `RevokeSession`.
 
@@ -82,7 +82,7 @@ Revokes a session. Maps to `RevokeSession`.
 }
 ```
 
-Alternatively the session may be taken from the access token's `jti`; the design model does not fix this choice. An optional `{ "all": true }` flag would map to `revokeAllSessions` but is not in the API sketch.
+The bearer token supplies the user id and the refresh token embeds the session id. An optional `{ "all": true }` flag maps to `revokeAllSessions`.
 
 ### Response: 200 OK
 

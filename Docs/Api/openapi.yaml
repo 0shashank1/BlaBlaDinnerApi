@@ -53,7 +53,7 @@ paths:
       tags: [Authentication]
       summary: Register a new user
       description: |
-        Live endpoint. Creates a `UserAccount` with status `ACTIVE` and role `GUEST`, hashes the password with Argon2id, persists the account, and returns a signed JWT.
+        Live endpoint. Creates a `UserAccount` with status `ACTIVE` and role `GUEST`, a `GuestProfile`, a session, hashes the password with PBKDF2-SHA256, and returns a signed token pair.
         The endpoint is anonymous; it does not require an Authorization header.
       operationId: register
       x-implementation-status: live
@@ -81,6 +81,9 @@ paths:
                 email: ada@example.com
                 roles: [GUEST]
                 token: eyJhbGciOiJIUzI1NiIs...
+                refreshToken: eyJ2IjoxLCJ1aWQiOi...
+                expiresAt: '2026-12-18T12:15:00Z'
+                refreshTokenExpiresAt: '2026-12-25T12:00:00Z'
         '400':
           description: Validation failure (MVC/FluentValidation/domain value object).
           content:
@@ -114,7 +117,7 @@ paths:
       tags: [Authentication]
       summary: Log in and obtain a JWT
       description: |
-        Live endpoint. Looks up the account, verifies the password hash, records failures/lockout through `UserAccount.Authenticate`, saves changes, and returns a fresh JWT.
+        Live endpoint. Looks up the account, verifies the password hash, records failures/lockout through `UserAccount.Authenticate`, starts a session, and returns a fresh token pair.
         Invalid credentials are modeled as a domain validation error and therefore return **400** (not 401).
       operationId: login
       x-implementation-status: live
@@ -252,6 +255,59 @@ paths:
                 status: 500
                 traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
 
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rotate the refresh token
+      operationId: refreshSessionLive
+      x-implementation-status: live
+      description: |
+        Live endpoint. Requires `Authorization: Bearer <token>`; the user id comes from the JWT `sub` claim.
+        The body carries the opaque refresh token, which embeds a signed session id. Rotation reissues both tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshSessionRequest'
+      responses:
+        '200':
+          description: New token pair issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke a session
+      operationId: revokeSessionLive
+      x-implementation-status: live
+      description: |
+        Live endpoint. Requires `Authorization: Bearer <token>`. Revokes the session embedded in the refresh token,
+        or every session when `all` is true. Returns `{ "revoked": false }` when the session was already revoked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeSessionRequest'
+      responses:
+        '200':
+          description: Revocation result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeSessionResponse'
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/auth/refresh:
     post:
       tags: [Identity & Access]
@@ -259,7 +315,7 @@ paths:
       operationId: refreshSession
       x-implementation-status: designed
       x-design-use-case: RefreshSession
-      description: Designed endpoint. Rotates a refresh token and issues a new access/refresh token pair. Not implemented; returns 404 today.
+      description: Design-path reference. Implemented without the prefix at `/auth/refresh`; this `/api/v1` route returns 404.
       requestBody:
         required: true
         content:
@@ -284,7 +340,7 @@ paths:
       operationId: revokeSession
       x-implementation-status: designed
       x-design-use-case: RevokeSession
-      description: Designed endpoint. Revokes the session identified by refresh token or current session. Not implemented.
+      description: Design-path reference. Implemented without the prefix at `/auth/logout`; this `/api/v1` route returns 404.
       requestBody:
         required: true
         content:
@@ -1382,26 +1438,31 @@ components:
       type: object
       required: [firstName, lastName, email, password]
       properties:
-        firstName: { type: string }
-        lastName: { type: string }
+        firstName: { type: string, maxLength: 24 }
+        lastName: { type: string, maxLength: 24 }
         email: { type: string, format: email }
-        password: { type: string, format: password }
+        password: { type: string, format: password, minLength: 8, description: Must contain a letter and a digit. }
+        device: { type: string, nullable: true, maxLength: 200, description: Defaults to `registration`. }
     LoginRequest:
       type: object
       required: [email, password]
       properties:
         email: { type: string, format: email }
         password: { type: string, format: password }
+        device: { type: string, nullable: true, maxLength: 200, description: Defaults to `login`. }
     AuthenticationResponse:
       type: object
-      required: [id, email, roles, token]
+      required: [id, email, roles, token, refreshToken, expiresAt, refreshTokenExpiresAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         roles:
           type: array
           items: { type: string, enum: [GUEST, HOST, ADMIN] }
-        token: { type: string, description: JWT bearer token. }
+        token: { type: string, description: Short-lived JWT bearer token. }
+        refreshToken: { type: string, description: Opaque signed refresh token; only its hash is stored. }
+        expiresAt: { type: string, format: date-time, description: Access-token expiry. }
+        refreshTokenExpiresAt: { type: string, format: date-time, description: Refresh-token/session expiry. }
     RefreshSessionRequest:
       type: object
       required: [refreshToken]

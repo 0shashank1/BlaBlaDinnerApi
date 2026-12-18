@@ -14,9 +14,9 @@ Do not call a **Designed** endpoint expecting it to work. A designed route retur
 | Document | Contents |
 |---|---|
 | [Overview](./README.md) | Base URL, auth, conventions, complete endpoint index |
-| [Authentication](./Authentication.md) | **Live** `POST /auth/register`, `POST /auth/login` |
+| [Authentication](./Authentication.md) | **Live** `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout` |
 | [Menus](./Menus.md) | **Live** `POST /hosts/{hostId}/menus`; **designed** menu CRUD/lifecycle endpoints |
-| [Identity & access](./IdentityAndAccess.md) | **Designed** refresh, logout, host-role grant |
+| [Identity & access](./IdentityAndAccess.md) | **Live** refresh/logout details; **designed** host-role grant |
 | [Profiles](./Profiles.md) | **Designed** guest/host profile and public host profile |
 | [Dinners](./Dinners.md) | **Designed** dinner authoring and lifecycle |
 | [Discovery](./Discovery.md) | **Designed** search and dinner detail read models |
@@ -40,7 +40,7 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 ## Authentication and authorization
 
 - `ApiController` carries `[Authorize]`. A live business endpoint needs `Authorization: Bearer <token>` unless it opts out with `[AllowAnonymous]`.
-- Only `AuthenticationController` opts out; `/auth/register` and `/auth/login` are public. `/error` is internal.
+- Only `/auth/register` and `/auth/login` opt out; `/auth/refresh`, `/auth/logout`, and business endpoints require a bearer token. `/error` is internal.
 - Live code has **no role- or policy-based authorization**. Any valid token can call a protected endpoint, and `hostId`/`userId` in a route is not checked against the token's `sub` claim (see [Menus](./Menus.md#post-hostshostidmenus)).
 - Designed endpoints specify roles (`guest`, `host`, `admin`, `user`, `public`) per the domain model; those checks do not exist yet.
 - JWTs are HS256 with `sub`, `email`, `jti`, and role claims. Issuer, audience, secret, and expiry come from `JwtSettings`.
@@ -65,15 +65,15 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 |---|---|---|---|---|---|
 | 1 | `POST` | `/auth/register` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authregister) |
 | 2 | `POST` | `/auth/login` | anonymous | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authlogin) |
-| 3 | `POST` | `/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-hostshostidmenus) |
+| 3 | `POST` | `/auth/refresh` | bearer token | 200 `AuthenticationResponse` | [Authentication](./Authentication.md#post-authrefresh) |
+| 4 | `POST` | `/auth/logout` | bearer token | 200 `LogoutResponse` | [Authentication](./Authentication.md#post-authlogout) |
+| 5 | `POST` | `/hosts/{hostId}/menus` | bearer token | 200 `MenuResponse` | [Menus](./Menus.md#post-hostshostidmenus) |
 | — | any | `/error` | internal, hidden | 500 ProblemDetails | [Error handling](./ErrorHandling.md#unhandled-exceptions-error) |
 
 ### Designed — not implemented
 
 | # | Method | Designed route | Role | Use case | Documentation |
 |---|---|---|---|---|---|
-| 4 | `POST` | `/api/v1/auth/refresh` | user | `RefreshSession` | [Identity & access](./IdentityAndAccess.md#post-apiv1authrefresh) |
-| 5 | `POST` | `/api/v1/auth/logout` | user | `RevokeSession` | [Identity & access](./IdentityAndAccess.md#post-apiv1authlogout) |
 | 6 | `POST` | `/api/v1/me/roles/host` | guest | `GrantHostRole` | [Identity & access](./IdentityAndAccess.md#post-apiv1meroleshost) |
 | 7 | `GET` | `/api/v1/me/guest-profile` | guest | guest profile query | [Profiles](./Profiles.md#get-apiv1meguest-profile) |
 | 8 | `PUT` | `/api/v1/me/guest-profile` | guest | guest profile update | [Profiles](./Profiles.md#put-apiv1meguest-profile) |
@@ -145,9 +145,20 @@ curl -i -X POST https://localhost:7070/auth/login \
   -d '{"email":"ada@example.com","password":"correct horse battery staple"}'
 ```
 
-Copy the `token` value from the 200 response.
+Copy the `token` and `refreshToken` values from the 200 response.
 
-**3. Create a menu for a host**, passing the JWT and a GUID `hostId`:
+**3. Rotate the token pair** (optional):
+
+```bash
+curl -i -X POST https://localhost:7070/auth/refresh \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <token>' \
+  -d '{"refreshToken":"<refreshToken>"}'
+```
+
+Use the new `token` and `refreshToken` returned by this call. To end a session, call `POST /auth/logout` with the same bodies and add `"all": true` to revoke every session.
+
+**4. Create a menu for a host**, passing the JWT and a GUID `hostId`:
 
 ```bash
 curl -i -X POST https://localhost:7070/hosts/11111111-1111-4111-8111-111111111111/menus \
@@ -156,7 +167,7 @@ curl -i -X POST https://localhost:7070/hosts/11111111-1111-4111-8111-11111111111
   -d '{"name":"Sunday lunch","description":"Home-cooked seasonal dishes","sections":[{"name":"Mains","description":"Served family style","items":[{"name":"Pasta","description":"Tomato and basil"}]}]}'
 ```
 
-**4. Handle failures by status.**
+**5. Handle failures by status.**
 
 - `400` with `errors` → field/domain validation; fix the named keys.
 - `409` with `errorCodes` → domain conflict (duplicate email, duplicate section name, …).
@@ -165,7 +176,7 @@ curl -i -X POST https://localhost:7070/hosts/11111111-1111-4111-8111-11111111111
 
 ## Implementation status / roadmap
 
-Live today: Identity & Access (register/login) and menu creation. The remaining 54 operations are design-level: Dinner, Discovery, Booking & Billing, Reviews & Ratings, Profiles, and Admin contexts. Delivery phases are in `blabladinner-domain-model.md` §12.2:
+Live today: Identity & Access (register/login/refresh/logout) and menu creation. The remaining 52 operations are design-level: Dinner, Discovery, Booking & Billing, Reviews & Ratings, Profiles, host-role grant, and Admin contexts. Delivery phases are in `blabladinner-domain-model.md` §12.2:
 
 - **MVP-1:** roles, profiles, menus, create/publish dinner
 - **MVP-2:** geo search, details, quotes, booking, cancellation

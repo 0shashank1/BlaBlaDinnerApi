@@ -35,8 +35,19 @@ public sealed class Session : Entity<SessionId>
     }
 
     public static Session Start(string refreshTokenHash, string device, DateTime utcNow) =>
+        Start(SessionId.CreateUnique(), refreshTokenHash, device, utcNow);
+
+    /// <summary>
+    /// Starts a session with a caller-supplied id. The application generates the id so the
+    /// refresh token can embed it before the session is added to the aggregate.
+    /// </summary>
+    public static Session Start(
+        SessionId sessionId,
+        string refreshTokenHash,
+        string device,
+        DateTime utcNow) =>
         new(
-            SessionId.CreateUnique(),
+            sessionId,
             refreshTokenHash,
             device,
             utcNow,

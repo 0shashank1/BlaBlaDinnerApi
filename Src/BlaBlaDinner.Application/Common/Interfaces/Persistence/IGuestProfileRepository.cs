@@ -8,5 +8,7 @@ public interface IGuestProfileRepository
 {
     Task<GuestProfile?> FindByIdAsync(GuestId guestId, CancellationToken cancellationToken = default);
 
+    Task AddAsync(GuestProfile profile, CancellationToken cancellationToken = default);
+
     Task SaveAsync(GuestProfile profile, int expectedVersion, CancellationToken cancellationToken = default);
 }

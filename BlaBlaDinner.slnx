@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/Src/" />
   <Folder Name="/tests/">
+    <Project Path="tests/BlaBlaDinner.Api.UnitTests/BlaBlaDinner.Api.UnitTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Application.UnitTests/BlaBlaDinner.Application.UnitTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Domain.UnitTests/BlaBlaDinner.Domain.UnitTests.csproj" />
+    <Project Path="tests/BlaBlaDinner.Infrastructure.UnitTests/BlaBlaDinner.Infrastructure.UnitTests.csproj" />
   </Folder>
   <Project Path="Src/BlaBlaDinner.Api/BlaBlaDinner.Api.csproj" />
   <Project Path="Src/BlaBlaDinner.Application/BlaBlaDinner.Application.csproj" />

@@ -5,5 +5,8 @@ namespace BlaBlaDinner.Application.Authentication.Common;
 public record AuthenticationResult
 (
     UserAccount User,
-    string Token
+    string Token,
+    string RefreshToken,
+    DateTime TokenExpiresAtUtc,
+    DateTime RefreshTokenExpiresAtUtc
 );

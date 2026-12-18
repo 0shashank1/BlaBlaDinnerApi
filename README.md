@@ -53,6 +53,8 @@ dotnet ef database update --project Src/BlaBlaDinner.Infrastructure --startup-pr
 
 - `POST /auth/register`
 - `POST /auth/login`
+- `POST /auth/refresh` (requires JWT)
+- `POST /auth/logout` (requires JWT)
 - `POST /hosts/{hostId}/menus` (requires JWT)
 
 Full request/response and error documentation: [`Docs/Api/README.md`](Docs/Api/README.md).

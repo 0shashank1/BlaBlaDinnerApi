@@ -187,7 +187,11 @@ public sealed class UserAccount : AggregateRoot<UserId>
     }
 
     /// <summary>I-IAM-5: at most 10 active sessions; the oldest are revoked first.</summary>
-    public ErrorOr<Session> StartSession(string refreshTokenHash, string device, DateTime utcNow)
+    public ErrorOr<Session> StartSession(
+        string refreshTokenHash,
+        string device,
+        DateTime utcNow,
+        SessionId? sessionId = null)
     {
         var active = EnsureActive();
         if (active.IsError)
@@ -214,7 +218,11 @@ public sealed class UserAccount : AggregateRoot<UserId>
             }
         }
 
-        var session = Session.Start(refreshTokenHash, device, utcNow);
+        var session = Session.Start(
+            sessionId ?? SessionId.CreateUnique(),
+            refreshTokenHash,
+            device,
+            utcNow);
         _sessions.Add(session);
         BumpVersion(utcNow);
         Raise(new SessionStarted(Id.Value, session.Id.Value, device, utcNow));
@@ -270,7 +278,13 @@ public sealed class UserAccount : AggregateRoot<UserId>
             return Errors.IdentityAndAccess.SessionNotFound;
         }
 
+        var alreadyRevoked = session.RevokedAtUtc.HasValue;
         session.Revoke(utcNow);
+        if (alreadyRevoked)
+        {
+            return Result.Success;
+        }
+
         BumpVersion(utcNow);
         Raise(new SessionRevoked(Id.Value, session.Id.Value, "UserLogout", utcNow));
         return Result.Success;

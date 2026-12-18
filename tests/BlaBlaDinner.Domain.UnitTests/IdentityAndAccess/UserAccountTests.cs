@@ -176,6 +176,33 @@ public class UserAccountTests
     }
 
     [Fact]
+    public void StartSession_WithProvidedId_UsesThatId()
+    {
+        var account = CreateAccount();
+        var sessionId = SessionId.CreateUnique();
+
+        var session = account.StartSession("refresh-hash", "web", Now, sessionId);
+
+        Assert.False(session.IsError);
+        Assert.Equal(sessionId, session.Value.Id);
+    }
+
+    [Fact]
+    public void RevokeSession_AlreadyRevoked_DoesNotRaiseAnotherEvent()
+    {
+        var account = CreateAccount();
+        var session = account.StartSession("refresh-hash", "web", Now).Value;
+
+        var first = account.RevokeSession(session.Id, Now.AddMinutes(1));
+        var second = account.RevokeSession(session.Id, Now.AddMinutes(2));
+
+        Assert.False(first.IsError);
+        Assert.False(second.IsError);
+        Assert.Single(account.DomainEvents.OfType<SessionRevoked>());
+        Assert.Equal(Now.AddMinutes(1), session.RevokedAtUtc);
+    }
+
+    [Fact]
     public void RevokeAllSessions_RevokesActiveSessions()
     {
         var account = CreateAccount();
