@@ -3,7 +3,9 @@ using BlaBlaDinner.Application.Admin.Commands.GrantAdminRole;
 using BlaBlaDinner.Application.Admin.Commands.HideReview;
 using BlaBlaDinner.Application.Admin.Commands.ReinstateUser;
 using BlaBlaDinner.Application.Admin.Commands.RestoreReview;
+using BlaBlaDinner.Application.Admin.Commands.RevokeHostVerification;
 using BlaBlaDinner.Application.Admin.Commands.SuspendUser;
+using BlaBlaDinner.Application.Admin.Commands.VerifyHost;
 using BlaBlaDinner.Contracts.Admin;
 using BlaBlaDinner.Domain.Common.Errors;
 using MediatR;
@@ -66,6 +68,39 @@ public class AdminController(ISender mediator) : ApiController
             account => Ok(new AdminUserRolesResponse(
                 account.Id.Value,
                 account.Roles.Select(role => role.Name).ToList())),
+            errors => Problem(errors));
+    }
+
+    [HttpPost("admin/hosts/{id:guid}/verify")]
+    public async Task<IActionResult> VerifyHost(Guid id, AdminHostVerificationRequest? request)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new VerifyHostCommand(
+            userId.Value, id, request?.Reason));
+        return result.Match(
+            profile => Ok(new AdminHostVerificationResponse(
+                profile.Id.Value, profile.Verification.Status.Name)),
+            errors => Problem(errors));
+    }
+
+    [HttpPost("admin/hosts/{id:guid}/revoke")]
+    public async Task<IActionResult> RevokeHostVerification(
+        Guid id, AdminHostVerificationRequest? request)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new RevokeHostVerificationCommand(
+            userId.Value, id, request?.Reason));
+        return result.Match(
+            profile => Ok(new AdminHostVerificationResponse(
+                profile.Id.Value, profile.Verification.Status.Name)),
             errors => Problem(errors));
     }
 

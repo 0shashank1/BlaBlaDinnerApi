@@ -1,0 +1,163 @@
+info:
+  name: Verify host
+  type: http
+  seq: 4
+  tags:
+    - Admin
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Documents checked"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs:
+  content: |-
+    Idempotent. Repeat calls return 200 with unchanged status and no new domain event.
+  type: text/markdown
+
+examples:
+  - name: 200 Response
+    description: Host verified (or already verified).
+    request:
+      url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+      method: POST
+      params: [{ name: id, value: "", type: path }]
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Documents checked"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "verificationStatus": "VERIFIED"
+          }
+  - name: 400 Response
+    description: Overlong reason.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+      method: POST
+      params: [{ name: id, value: "", type: path }]
+      body:
+        type: json
+        data: |-
+          { "reason": "" }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errors": {}
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+      method: POST
+      params: [{ name: id, value: "", type: path }]
+      body: { type: json, data: "{}" }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 401,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 403 Response
+    description: Authenticated but the caller is not an administrator.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+      method: POST
+      params: [{ name: id, value: "", type: path }]
+      body: { type: json, data: "{}" }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["Admin.Forbidden"]
+          }
+  - name: 404 Response
+    description: Host profile not found.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/hosts/:id/verify"
+      method: POST
+      params: [{ name: id, value: "", type: path }]
+      body: { type: json, data: "{}" }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "Host profile was not found.",
+            "status": 404,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["Profile.NotFound"]
+          }

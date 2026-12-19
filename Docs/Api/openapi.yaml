@@ -1233,6 +1233,48 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/hosts/{id}/verify:
+    post:
+      tags: [Admin]
+      summary: Verify host
+      operationId: verifyHost
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Idempotent; audited with HostVerified.
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminHostVerificationRequest'
+      responses:
+        '200': { description: Verified (or already verified)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminHostVerificationResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/hosts/{id}/revoke:
+    post:
+      tags: [Admin]
+      summary: Revoke host verification
+      operationId: revokeHostVerification
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Idempotent; audited with HostVerificationRevoked.
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminHostVerificationRequest'
+      responses:
+        '200': { description: Revoked (or already unverified/revoked)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminHostVerificationResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/admin/reviews/{id}/hide:
     post:
       tags: [Admin]
@@ -2133,6 +2175,10 @@ components:
       type: object
       properties:
         reason: { type: string, nullable: true, maxLength: 500 }
+    AdminHostVerificationRequest:
+      type: object
+      properties:
+        reason: { type: string, nullable: true, maxLength: 500 }
     AdminUserStatusResponse:
       type: object
       properties:
@@ -2145,6 +2191,11 @@ components:
         roles:
           type: array
           items: { type: string, enum: [GUEST, HOST, ADMIN] }
+    AdminHostVerificationResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        verificationStatus: { type: string, enum: [UNVERIFIED, VERIFIED, REVOKED] }
     AdminReviewStatusResponse:
       type: object
       properties:

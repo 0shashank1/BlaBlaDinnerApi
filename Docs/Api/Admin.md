@@ -1,6 +1,6 @@
 # Admin endpoints
 
-> **Status: IMPLEMENTED.** All five admin routes are live under `/api/v1` via `AdminController`, with Application handlers, validators, Contracts DTOs and domain events. They come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9).
+> **Status: IMPLEMENTED.** All seven admin routes are live under `/api/v1` via `AdminController`, with Application handlers, validators, Contracts DTOs and domain events. They come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9).
 
 Admin is a role, not a separate bounded context: `Role` includes `GUEST`, `HOST`, `ADMIN` (I-IAM-2 keeps `GUEST` for normal users). The controller requires `[Authorize(Roles = "ADMIN")]` and every handler re-checks the caller's persisted role through `AdminGuard`, so the commands stay protected when invoked outside HTTP. A non-admin token receives **403** (`Admin.Forbidden`).
 
@@ -125,6 +125,46 @@ ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=blabladi
 ```
 
 The script requires `CONFIRM_BOOTSTRAP=1` (set by the wrapper) and uses the same audited domain transition (`AdminRoleGranted`) as the API command. It is safe to re-run: an account that already has `ADMIN` is left unchanged. Use the API endpoint for every later grant.
+
+<a id="post-apiv1adminhostsidverify"></a>
+
+## `POST /api/v1/admin/hosts/{id}/verify`
+
+Marks a host profile `VERIFIED`, raising `HostVerified` with the acting admin and an optional audit reason. Role: `admin`. Idempotent: verifying an already-`VERIFIED` host is a no-op (no event, no write).
+
+### Path parameters
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `id` | GUID string | Host profile id (= the host's user id) |
+
+### Request
+
+```json
+{ "reason": "Documents checked." }
+```
+
+### Response: 200 OK
+
+```json
+{ "id": "7f3c1a52-6d0e-4b8a-9a11-2c5d8e41b002", "verificationStatus": "VERIFIED" }
+```
+
+### Errors
+
+| Condition | Code | Status |
+|---|---|---|
+| Unknown host profile | `Profile.NotFound` | 404 |
+| Caller is not admin | `Admin.Forbidden` | 403 |
+| Overlong reason | validation | 400 |
+
+<a id="post-apiv1adminhostsidrevoke"></a>
+
+## `POST /api/v1/admin/hosts/{id}/revoke`
+
+Revokes a host verification badge, setting status to `REVOKED` and raising `HostVerificationRevoked`. Role: `admin`. Idempotent for both `UNVERIFIED` and `REVOKED` profiles. Re-verification after revocation is allowed.
+
+Request, response, and error shapes match the verify endpoint above (`verificationStatus` is `REVOKED` on success).
 
 <a id="post-apiv1adminreviewshide"></a>
 

@@ -141,8 +141,11 @@ public sealed class HostProfile : AggregateRoot<HostId>
         return Result.Success;
     }
 
-    /// <summary>I-PRF-H2: verification is an Admin action, not something the host can self-grant.</summary>
-    public ErrorOr<Success> Verify(Guid adminId, DateTime utcNow)
+    /// <summary>
+    /// I-PRF-H2: verification is an Admin action, not something the host can self-grant.
+    /// Naturally idempotent: verifying an already-verified profile changes nothing.
+    /// </summary>
+    public ErrorOr<Success> Verify(Guid adminId, DateTime utcNow, string? reason = null)
     {
         if (Verification.Status == VerificationStatus.Verified)
         {
@@ -157,13 +160,19 @@ public sealed class HostProfile : AggregateRoot<HostId>
 
         Verification = verification.Value;
         BumpVersion(utcNow);
-        Raise(new HostVerified(Id.Value, adminId, utcNow));
+        Raise(new HostVerified(Id.Value, adminId, utcNow, reason?.Trim()));
         return Result.Success;
     }
 
-    public ErrorOr<Success> RevokeVerification(Guid adminId, DateTime utcNow)
+    /// <summary>
+    /// Revokes a host verification badge. Naturally idempotent for both UNVERIFIED and REVOKED
+    /// profiles, so repeated admin commands do not create duplicate domain events.
+    /// </summary>
+    public ErrorOr<Success> RevokeVerification(
+        Guid adminId, DateTime utcNow, string? reason = null)
     {
-        if (Verification.Status == VerificationStatus.Unverified)
+        if (Verification.Status == VerificationStatus.Unverified ||
+            Verification.Status == VerificationStatus.Revoked)
         {
             return Result.Success;
         }
@@ -176,7 +185,7 @@ public sealed class HostProfile : AggregateRoot<HostId>
 
         Verification = verification.Value;
         BumpVersion(utcNow);
-        Raise(new HostVerificationRevoked(Id.Value, adminId, utcNow));
+        Raise(new HostVerificationRevoked(Id.Value, adminId, utcNow, reason?.Trim()));
         return Result.Success;
     }
 

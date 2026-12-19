@@ -1,8 +1,10 @@
 using BlaBlaDinner.Application.Admin.Commands.HideReview;
 using BlaBlaDinner.Application.Admin.Commands.GrantAdminRole;
 using BlaBlaDinner.Application.Admin.Commands.ReinstateUser;
+using BlaBlaDinner.Application.Admin.Commands.RevokeHostVerification;
 using BlaBlaDinner.Application.Admin.Commands.RestoreReview;
 using BlaBlaDinner.Application.Admin.Commands.SuspendUser;
+using BlaBlaDinner.Application.Admin.Commands.VerifyHost;
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Application.Common.Interfaces.Services;
 using BlaBlaDinner.Domain.Common.Errors;
@@ -11,10 +13,15 @@ using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Enums;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Entities;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.Events;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.Events;
+using BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects;
+using BlaBlaDinner.Domain.Profiles.ValueObjects;
 using BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate;
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate;
 using BlaBlaDinner.Domain.Reviews.ReviewAggregate.Events;
 using BlaBlaDinner.Domain.Reviews.Shared;
+using ProfileHostId = BlaBlaDinner.Domain.Profiles.HostProfileAggregate.ValueObjects.HostId;
 using Moq;
 using ReviewBookingId = BlaBlaDinner.Domain.Reviews.Shared.BookingId;
 
@@ -444,4 +451,166 @@ public class AdminHandlerTests
         Assert.True(result.IsError);
         Assert.Equal("IAM.UserNotFound", result.FirstError.Code);
     }
+
+    [Fact]
+    public async Task VerifyHost_ByAdmin_SetsVerifiedAndPersistsAudit()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var hostId = Guid.NewGuid();
+        var profile = CreateHostProfile(hostId);
+        var profiles = new Mock<IHostProfileRepository>();
+        profiles.Setup(x => x.FindByIdAsync(ProfileHostId.Rehydrate(hostId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new VerifyHostCommandHandler(
+                accounts.Object, profiles.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new VerifyHostCommand(adminId, hostId, "Documents checked"), CancellationToken.None);
+
+        Assert.False(result.IsError, string.Join("; ", result.Errors.Select(e => e.Code)));
+        Assert.Equal(VerificationStatus.Verified, result.Value.Verification.Status);
+        Assert.Equal(adminId, result.Value.Verification.VerifiedBy);
+        var evt = Assert.IsType<HostVerified>(result.Value.DomainEvents.Last());
+        Assert.Equal("Documents checked", evt.Reason);
+        profiles.Verify(x => x.SaveAsync(profile, 1, It.IsAny<CancellationToken>()), Times.Once);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task VerifyHost_WhenAlreadyVerified_IsIdempotent()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var hostId = Guid.NewGuid();
+        var profile = CreateHostProfile(hostId);
+        profile.Verify(adminId, Now, "Original");
+        profile.PullDomainEvents();
+        var profiles = new Mock<IHostProfileRepository>();
+        profiles.Setup(x => x.FindByIdAsync(ProfileHostId.Rehydrate(hostId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new VerifyHostCommandHandler(
+                accounts.Object, profiles.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new VerifyHostCommand(adminId, hostId, "Repeat"), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Equal(2, result.Value.Version);
+        Assert.Empty(result.Value.DomainEvents.OfType<HostVerified>());
+        profiles.Verify(x => x.SaveAsync(It.IsAny<HostProfile>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task VerifyHost_ByNonAdmin_ReturnsForbidden()
+    {
+        var actorId = Guid.NewGuid();
+        var actor = CreateAccount(actorId, Role.Guest);
+        var accounts = new Mock<IUserAccountRepository>();
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(actorId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(actor);
+        var profiles = new Mock<IHostProfileRepository>();
+
+        var result = await new VerifyHostCommandHandler(
+                accounts.Object, profiles.Object, CreateUnitOfWork().Object, CreateDateTimeProvider().Object)
+            .Handle(new VerifyHostCommand(actorId, Guid.NewGuid(), null), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Admin.Forbidden", result.FirstError.Code);
+        profiles.Verify(x => x.FindByIdAsync(It.IsAny<ProfileHostId>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task VerifyHost_MissingProfile_ReturnsNotFound()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var hostId = Guid.NewGuid();
+        var profiles = new Mock<IHostProfileRepository>();
+        profiles.Setup(x => x.FindByIdAsync(ProfileHostId.Rehydrate(hostId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((HostProfile?)null);
+
+        var result = await new VerifyHostCommandHandler(
+                accounts.Object, profiles.Object, CreateUnitOfWork().Object, CreateDateTimeProvider().Object)
+            .Handle(new VerifyHostCommand(adminId, hostId, null), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Profile.NotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task RevokeHostVerification_ByAdmin_SetsRevokedAndPersistsAudit()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var hostId = Guid.NewGuid();
+        var profile = CreateHostProfile(hostId);
+        profile.Verify(adminId, Now);
+        profile.PullDomainEvents();
+        var profiles = new Mock<IHostProfileRepository>();
+        profiles.Setup(x => x.FindByIdAsync(ProfileHostId.Rehydrate(hostId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new RevokeHostVerificationCommandHandler(
+                accounts.Object, profiles.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new RevokeHostVerificationCommand(adminId, hostId, "Documents expired"), CancellationToken.None);
+
+        Assert.False(result.IsError, string.Join("; ", result.Errors.Select(e => e.Code)));
+        Assert.Equal(VerificationStatus.Revoked, result.Value.Verification.Status);
+        var evt = Assert.IsType<HostVerificationRevoked>(result.Value.DomainEvents.Last());
+        Assert.Equal("Documents expired", evt.Reason);
+        profiles.Verify(x => x.SaveAsync(profile, 2, It.IsAny<CancellationToken>()), Times.Once);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RevokeHostVerification_WhenAlreadyRevoked_IsIdempotent()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var hostId = Guid.NewGuid();
+        var profile = CreateHostProfile(hostId);
+        profile.Verify(adminId, Now);
+        profile.RevokeVerification(adminId, Now.AddMinutes(1), "Original");
+        profile.PullDomainEvents();
+        var profiles = new Mock<IHostProfileRepository>();
+        profiles.Setup(x => x.FindByIdAsync(ProfileHostId.Rehydrate(hostId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new RevokeHostVerificationCommandHandler(
+                accounts.Object, profiles.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new RevokeHostVerificationCommand(adminId, hostId, "Repeat"), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Equal(VerificationStatus.Revoked, result.Value.Verification.Status);
+        Assert.Equal(3, result.Value.Version);
+        Assert.Empty(result.Value.DomainEvents.OfType<HostVerificationRevoked>());
+        profiles.Verify(x => x.SaveAsync(It.IsAny<HostProfile>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RevokeHostVerification_ByNonAdmin_ReturnsForbidden()
+    {
+        var actorId = Guid.NewGuid();
+        var actor = CreateAccount(actorId, Role.Guest);
+        var accounts = new Mock<IUserAccountRepository>();
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(actorId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(actor);
+        var profiles = new Mock<IHostProfileRepository>();
+
+        var result = await new RevokeHostVerificationCommandHandler(
+                accounts.Object, profiles.Object, CreateUnitOfWork().Object, CreateDateTimeProvider().Object)
+            .Handle(new RevokeHostVerificationCommand(actorId, Guid.NewGuid(), null), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Admin.Forbidden", result.FirstError.Code);
+        profiles.Verify(x => x.FindByIdAsync(It.IsAny<ProfileHostId>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+
+    private static HostProfile CreateHostProfile(Guid hostId) =>
+        HostProfile.Create(
+            ProfileHostId.Create(hostId).Value,
+            hostId,
+            DisplayName.Create("Host User").Value,
+            Now).Value;
 }
