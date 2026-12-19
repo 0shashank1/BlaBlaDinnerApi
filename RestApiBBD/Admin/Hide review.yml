@@ -1,7 +1,7 @@
 info:
   name: Hide review
   type: http
-  seq: 3
+  seq: 4
   tags:
     - Admin
 

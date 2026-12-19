@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using BlaBlaDinner.Application.Admin.Commands.GrantAdminRole;
 using BlaBlaDinner.Application.Admin.Commands.HideReview;
 using BlaBlaDinner.Application.Admin.Commands.ReinstateUser;
 using BlaBlaDinner.Application.Admin.Commands.RestoreReview;
@@ -48,6 +49,23 @@ public class AdminController(ISender mediator) : ApiController
         var result = await _mediator.Send(new ReinstateUserCommand(userId.Value, id));
         return result.Match(
             account => Ok(new AdminUserStatusResponse(account.Id.Value, account.Status.Name)),
+            errors => Problem(errors));
+    }
+
+    [HttpPost("admin/users/{id:guid}/grant-admin")]
+    public async Task<IActionResult> GrantAdminRole(Guid id, GrantAdminRoleRequest? request)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new GrantAdminRoleCommand(
+            userId.Value, id, request?.Reason));
+        return result.Match(
+            account => Ok(new AdminUserRolesResponse(
+                account.Id.Value,
+                account.Roles.Select(role => role.Name).ToList())),
             errors => Problem(errors));
     }
 

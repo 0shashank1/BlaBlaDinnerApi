@@ -1211,6 +1211,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/admin/users/{id}/grant-admin:
+    post:
+      tags: [Admin]
+      summary: Grant admin role
+      operationId: grantAdminRole
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Idempotent; audited with AdminRoleGranted. The first admin must use tools/BootstrapAdmin instead.
+      parameters: [{ $ref: '#/components/parameters/UserId' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminGrantRoleRequest'
+      responses:
+        '200': { description: Granted (or already granted)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserRolesResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/admin/reviews/{id}/hide:
     post:
       tags: [Admin]
@@ -2107,11 +2129,22 @@ components:
       type: object
       properties:
         reason: { type: string }
+    AdminGrantRoleRequest:
+      type: object
+      properties:
+        reason: { type: string, nullable: true, maxLength: 500 }
     AdminUserStatusResponse:
       type: object
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [ACTIVE, SUSPENDED] }
+    AdminUserRolesResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        roles:
+          type: array
+          items: { type: string, enum: [GUEST, HOST, ADMIN] }
     AdminReviewStatusResponse:
       type: object
       properties:

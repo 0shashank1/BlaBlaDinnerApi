@@ -53,7 +53,7 @@ public class ApiVersioningTests
     }
 
     [Fact]
-    public void AdminController_ExposesTheFourModerationRoutes()
+    public void AdminController_ExposesTheFiveAdminRoutes()
     {
         var actions = typeof(AdminController)
             .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
@@ -62,9 +62,10 @@ public class ApiVersioningTests
                 method => method.Name,
                 method => method.GetCustomAttribute<HttpPostAttribute>()?.Template);
 
-        Assert.Equal(4, actions.Count);
+        Assert.Equal(5, actions.Count);
         Assert.Equal("admin/users/{id:guid}/suspend", actions["SuspendUser"]);
         Assert.Equal("admin/users/{id:guid}/reinstate", actions["ReinstateUser"]);
+        Assert.Equal("admin/users/{id:guid}/grant-admin", actions["GrantAdminRole"]);
         Assert.Equal("admin/reviews/{id:guid}/hide", actions["HideReview"]);
         Assert.Equal("admin/reviews/{id:guid}/restore", actions["RestoreReview"]);
     }

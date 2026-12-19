@@ -1,0 +1,262 @@
+info:
+  name: Grant admin role
+  type: http
+  seq: 3
+  tags:
+    - Admin
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+  params:
+    - name: id
+      value: ""
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Joining the moderation rota"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+docs:
+  content: |-
+    Idempotent. Repeat calls return 200 with unchanged roles. The first admin cannot use this
+    endpoint; bootstrap with `./scripts/bootstrap-admin.sh <user-guid>` instead.
+  type: text/markdown
+
+examples:
+  - name: 200 Response
+    description: Role granted (or already present).
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "roles": ["GUEST", "HOST", "ADMIN"]
+          }
+  - name: 400 Response
+    description: Overlong reason.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errors": {}
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 401
+      statusText: Unauthorized
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 401,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }
+  - name: 403 Response
+    description: Authenticated but the caller is not an administrator.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 403
+      statusText: Forbidden
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["Admin.Forbidden"]
+          }
+  - name: 404 Response
+    description: User not found.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 404
+      statusText: Not Found
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "User was not found.",
+            "status": 404,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["IAM.UserNotFound"]
+          }
+  - name: 409 Response
+    description: Target account is suspended.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "Suspended accounts cannot authenticate or start sessions.",
+            "status": 409,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["IAM.Suspended"]
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/grant-admin"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Joining the moderation rota"
+          }
+    response:
+      status: 500
+      statusText: Internal Server Error
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "",
+            "status": 500,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": []
+          }

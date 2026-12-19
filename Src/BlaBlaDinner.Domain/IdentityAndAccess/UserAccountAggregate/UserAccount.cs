@@ -158,6 +158,29 @@ public sealed class UserAccount : AggregateRoot<UserId>
     }
 
     /// <summary>
+    /// Adds ADMIN to the role set. Idempotent when the role already exists. Unlike host
+    /// self-upgrade, this is an admin-only operation and is audited with the granting actor.
+    /// </summary>
+    public ErrorOr<Success> GrantAdminRole(Guid grantedByUserId, string? reason, DateTime utcNow)
+    {
+        var active = EnsureActive();
+        if (active.IsError)
+        {
+            return active.Errors;
+        }
+
+        if (_roles.Contains(Role.Admin))
+        {
+            return Result.Success;
+        }
+
+        _roles.Add(Role.Admin);
+        BumpVersion(utcNow);
+        Raise(new AdminRoleGranted(Id.Value, grantedByUserId, utcNow, reason?.Trim()));
+        return Result.Success;
+    }
+
+    /// <summary>
     /// US-IDN-05: requires the current password, updates the hash and revokes every session.
     /// </summary>
     public ErrorOr<Success> ChangePassword(PasswordHash currentPasswordHash, PasswordHash newPasswordHash, DateTime utcNow)

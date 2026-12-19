@@ -6,6 +6,9 @@
     <Project Path="tests/BlaBlaDinner.Domain.UnitTests/BlaBlaDinner.Domain.UnitTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Infrastructure.UnitTests/BlaBlaDinner.Infrastructure.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/BootstrapAdmin/BootstrapAdmin.csproj" />
+  </Folder>
   <Project Path="Src/BlaBlaDinner.Api/BlaBlaDinner.Api.csproj" />
   <Project Path="Src/BlaBlaDinner.Application/BlaBlaDinner.Application.csproj" />
   <Project Path="Src/BlaBlaDinner.Contracts/BlaBlaDinner.Contracts.csproj" />

@@ -1,4 +1,5 @@
 using BlaBlaDinner.Application.Admin.Commands.HideReview;
+using BlaBlaDinner.Application.Admin.Commands.GrantAdminRole;
 using BlaBlaDinner.Application.Admin.Commands.ReinstateUser;
 using BlaBlaDinner.Application.Admin.Commands.RestoreReview;
 using BlaBlaDinner.Application.Admin.Commands.SuspendUser;
@@ -363,5 +364,84 @@ public class AdminHandlerTests
         var mock = new Mock<IDateTimeProvider>();
         mock.SetupGet(x => x.UtcNow).Returns(Now);
         return mock;
+    }
+
+
+    [Fact]
+    public async Task GrantAdmin_ByAdmin_AddsRoleAndPersistsAudit()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var targetId = Guid.NewGuid();
+        var target = CreateAccount(targetId, Role.Guest);
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(targetId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(target);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new GrantAdminRoleCommandHandler(
+                accounts.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new GrantAdminRoleCommand(adminId, targetId, "On-call moderator"), CancellationToken.None);
+
+        Assert.False(result.IsError, string.Join("; ", result.Errors.Select(e => e.Code)));
+        Assert.Contains(Role.Admin, result.Value.Roles);
+        var evt = Assert.IsType<AdminRoleGranted>(result.Value.DomainEvents.Last());
+        Assert.Equal(targetId, evt.AggregateId);
+        Assert.Equal(adminId, evt.GrantedByUserId);
+        Assert.Equal("On-call moderator", evt.Reason);
+        accounts.Verify(x => x.SaveAsync(target, 1, It.IsAny<CancellationToken>()), Times.Once);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GrantAdmin_WhenTargetAlreadyAdmin_IsIdempotent()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var targetId = Guid.NewGuid();
+        var target = CreateAccount(targetId, Role.Admin);
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(targetId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(target);
+        var unitOfWork = CreateUnitOfWork();
+
+        var result = await new GrantAdminRoleCommandHandler(
+                accounts.Object, unitOfWork.Object, CreateDateTimeProvider().Object)
+            .Handle(new GrantAdminRoleCommand(adminId, targetId, "repeat"), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Equal(1, result.Value.Version);
+        Assert.DoesNotContain(result.Value.DomainEvents, e => e is AdminRoleGranted);
+        accounts.Verify(x => x.SaveAsync(It.IsAny<UserAccount>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GrantAdmin_ByNonAdmin_ReturnsForbidden()
+    {
+        var actorId = Guid.NewGuid();
+        var actor = CreateAccount(actorId, Role.Guest);
+        var accounts = new Mock<IUserAccountRepository>();
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(actorId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(actor);
+
+        var result = await new GrantAdminRoleCommandHandler(
+                accounts.Object, CreateUnitOfWork().Object, CreateDateTimeProvider().Object)
+            .Handle(new GrantAdminRoleCommand(actorId, Guid.NewGuid(), null), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("Admin.Forbidden", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task GrantAdmin_TargetMissing_ReturnsNotFound()
+    {
+        var (adminId, accounts) = CreateAdminRepository();
+        var missingId = Guid.NewGuid();
+        accounts.Setup(x => x.FindByIdAsync(UserId.Rehydrate(missingId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserAccount?)null);
+
+        var result = await new GrantAdminRoleCommandHandler(
+                accounts.Object, CreateUnitOfWork().Object, CreateDateTimeProvider().Object)
+            .Handle(new GrantAdminRoleCommand(adminId, missingId, null), CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("IAM.UserNotFound", result.FirstError.Code);
     }
 }

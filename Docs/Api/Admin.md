@@ -1,6 +1,6 @@
 # Admin endpoints
 
-> **Status: IMPLEMENTED.** All four moderation routes are live under `/api/v1` via `AdminController`, with Application handlers, validators, Contracts DTOs and domain events. They come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9).
+> **Status: IMPLEMENTED.** All five admin routes are live under `/api/v1` via `AdminController`, with Application handlers, validators, Contracts DTOs and domain events. They come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9).
 
 Admin is a role, not a separate bounded context: `Role` includes `GUEST`, `HOST`, `ADMIN` (I-IAM-2 keeps `GUEST` for normal users). The controller requires `[Authorize(Roles = "ADMIN")]` and every handler re-checks the caller's persisted role through `AdminGuard`, so the commands stay protected when invoked outside HTTP. A non-admin token receives **403** (`Admin.Forbidden`).
 
@@ -76,6 +76,55 @@ Reinstates a suspended account, raising `UserReinstated`. Role: `admin`. No body
 ### Notes
 
 - `Reinstate` clears failed-login security state so the account can sign in again. It does not restore revoked sessions; the user must log in to start a new one.
+
+<a id="post-apiv1adminusersidgrantadmin"></a>
+
+## `POST /api/v1/admin/users/{id}/grant-admin`
+
+Grants `ADMIN` to an existing account, raising `AdminRoleGranted` with the granting actor and an optional audit reason. Role: `admin`. Body is optional; `reason` may be omitted or `null`.
+
+This endpoint is idempotent: granting an existing admin returns **200** with unchanged roles and no new event. Granting to a suspended account returns **409** (`IAM.Suspended`). A caller can grant themselves admin (useful for recovering a single-admin deployment), and the event records that fact.
+
+### Path parameters
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `id` | GUID string | Existing user id to promote |
+
+### Request
+
+```json
+{ "reason": "Joining the moderation rota." }
+```
+
+### Response: 200 OK
+
+```json
+{
+  "id": "7f3c1a52-6d0e-4b8a-9a11-2c5d8e41b001",
+  "roles": ["GUEST", "HOST", "ADMIN"]
+}
+```
+
+### Errors
+
+| Condition | Code | Status | Location |
+|---|---|---|---|
+| Unknown user | `IAM.UserNotFound` | 404 | ProblemDetails with `title` |
+| Target suspended | `IAM.Suspended` | 409 | `errorCodes` |
+| Caller is not admin | `Admin.Forbidden` | 403 | `errorCodes` / ProblemDetails |
+| Overlong reason | validation | 400 | `errors` |
+
+### Bootstrapping the first admin
+
+The API is admin-only, so the first grant cannot use it. Run the one-time bootstrap tool instead (after registering the target user):
+
+```bash
+ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=blabladinner;Username=postgres;Password=postgres" \
+  ./scripts/bootstrap-admin.sh <existing-user-guid>
+```
+
+The script requires `CONFIRM_BOOTSTRAP=1` (set by the wrapper) and uses the same audited domain transition (`AdminRoleGranted`) as the API command. It is safe to re-run: an account that already has `ADMIN` is left unchanged. Use the API endpoint for every later grant.
 
 <a id="post-apiv1adminreviewshide"></a>
 

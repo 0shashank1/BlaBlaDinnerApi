@@ -30,7 +30,11 @@ public static class DependencyInjection
         return services;
     }
 
-    private static IServiceCollection AddPersistence(
+    /// <summary>
+    /// Persistence-only registration for offline tools (for example the one-time admin bootstrap)
+    /// that must not configure JWT authentication.
+    /// </summary>
+    public static IServiceCollection AddPersistence(
         this IServiceCollection services,
         IConfiguration configuration)
     {

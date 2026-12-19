@@ -58,6 +58,22 @@ public sealed record HostRoleGranted : DomainEvent
     }
 }
 
+public sealed record AdminRoleGranted : DomainEvent
+{
+    public AdminRoleGranted(Guid userId, Guid grantedByUserId, DateTime occurredAtUtc, string? reason = null)
+    {
+        AggregateId = userId;
+        GrantedByUserId = grantedByUserId;
+        Reason = reason;
+        OccurredAtUtc = occurredAtUtc;
+    }
+
+    public Guid GrantedByUserId { get; init; }
+
+    /// <summary>Operator-supplied audit reason.</summary>
+    public string? Reason { get; init; }
+}
+
 public sealed record PasswordChanged : DomainEvent
 {
     public PasswordChanged(Guid userId, DateTime occurredAtUtc)

@@ -102,6 +102,36 @@ public class UserAccountTests
     }
 
     [Fact]
+    public void GrantAdminRole_AddsRoleOnceAndAuditsActor()
+    {
+        var account = CreateAccount();
+        var adminId = Guid.NewGuid();
+
+        var first = account.GrantAdminRole(adminId, "On-call moderator", Now);
+        var second = account.GrantAdminRole(adminId, "repeat", Now.AddMinutes(1));
+
+        Assert.False(first.IsError);
+        Assert.False(second.IsError);
+        Assert.Contains(Role.Admin, account.Roles);
+        Assert.Equal(2, account.Version);
+        var evt = Assert.Single(account.DomainEvents.OfType<AdminRoleGranted>());
+        Assert.Equal(adminId, evt.GrantedByUserId);
+        Assert.Equal("On-call moderator", evt.Reason);
+    }
+
+    [Fact]
+    public void GrantAdminRole_WhenSuspended_ReturnsError()
+    {
+        var account = CreateAccount();
+        account.Suspend("abuse", Now);
+
+        var result = account.GrantAdminRole(Guid.NewGuid(), null, Now);
+
+        Assert.True(result.IsError);
+        Assert.Equal("IAM.Suspended", result.FirstError.Code);
+    }
+
+    [Fact]
     public void ChangePassword_WithCorrectCurrent_UpdatesHashAndRevokesSessions()
     {
         var account = CreateAccount();

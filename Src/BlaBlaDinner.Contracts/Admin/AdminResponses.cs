@@ -4,3 +4,6 @@ namespace BlaBlaDinner.Contracts.Admin;
 public record AdminUserStatusResponse(Guid Id, string Status);
 
 public record AdminReviewStatusResponse(Guid Id, string Status);
+
+/// <summary>Result of granting ADMIN, including the resulting role set for audit/confirmation.</summary>
+public record AdminUserRolesResponse(Guid Id, IReadOnlyList<string> Roles);

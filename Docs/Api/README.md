@@ -22,7 +22,7 @@ Do not call a **Designed** endpoint expecting it to work. A designed route retur
 | [Discovery](./Discovery.md) | **Live (MVP-2)** public search and dinner detail |
 | [Booking & billing](./Bookings.md) | **Live (MVP-2 + MVP-3)** quotes, booking, cancellation, host decisions |
 | [Reviews & ratings](./ReviewsAndRatings.md) | **Live (MVP-3)** review opportunities, reviews, replies, reports, ratings |
-| [Admin](./Admin.md) | **Live** admin-only user suspension/reinstatement and review hide/restore |
+| [Admin](./Admin.md) | **Live** admin-only role grants, user suspension/reinstatement, review hide/restore |
 | [Error handling](./ErrorHandling.md) | `BlaBlaDinnerProblemDetailsFactory`, status mapping, `errors` vs `errorCodes`, `/error` |
 | [OpenAPI (YAML)](./openapi.yaml) | Complete machine-readable OpenAPI 3.0.3 spec for live + designed endpoints |
 
@@ -135,6 +135,7 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 | 50 | `POST` | `/api/v1/admin/users/{id}/reinstate` | admin | `ReinstateUser` | [Admin](./Admin.md#post-apiv1adminusersidreinstate) |
 | 51 | `POST` | `/api/v1/admin/reviews/{id}/hide` | admin | hide review | [Admin](./Admin.md#post-apiv1adminreviewshide) |
 | 52 | `POST` | `/api/v1/admin/reviews/{id}/restore` | admin | restore review | [Admin](./Admin.md#post-apiv1adminreviewsrestore) |
+| 53 | `POST` | `/api/v1/admin/users/{id}/grant-admin` | admin | `GrantAdminRole` | [Admin](./Admin.md#post-apiv1adminusersidgrantadmin) |
 
 ## Quick start (live endpoints only)
 

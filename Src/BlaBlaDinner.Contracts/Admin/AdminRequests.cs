@@ -4,3 +4,6 @@ namespace BlaBlaDinner.Contracts.Admin;
 public record SuspendUserRequest(string Reason);
 
 public record HideReviewRequest(string Reason);
+
+/// <summary>Optional audit reason for granting the ADMIN role.</summary>
+public record GrantAdminRoleRequest(string? Reason);
