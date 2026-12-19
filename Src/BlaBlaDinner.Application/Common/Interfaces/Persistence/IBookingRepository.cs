@@ -22,5 +22,9 @@ public interface IBookingRepository
     Task<IReadOnlyList<BookingRoot>> FindPendingExpiringBeforeAsync(
         DateTime expiresBeforeUtc, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<BookingRoot>> ListByGuestAsync(GuestId guestId, CancellationToken cancellationToken = default);
+
+    Task AddAsync(BookingRoot booking, CancellationToken cancellationToken = default);
+
     Task SaveAsync(BookingRoot booking, int expectedVersion, CancellationToken cancellationToken = default);
 }

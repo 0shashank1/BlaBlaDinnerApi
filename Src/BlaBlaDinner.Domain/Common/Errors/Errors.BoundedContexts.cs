@@ -140,6 +140,21 @@ public static partial class Errors
         public static Error SoldOut =>
             State("SoldOut", "Not enough available slots.");
 
+        public static Error AlreadyRequested =>
+            State("AlreadyRequested", "An active booking already exists for this guest and dinner.");
+
+        public static Error PriceChanged =>
+            Conflict("PriceChanged", "The dinner price has changed; request a new quote.");
+
+        public static Error InsufficientSlots =>
+            State("InsufficientSlots", "Not enough available slots for the requested party size.");
+
+        public static Error GuestIsHost =>
+            State("GuestIsHost", "A host cannot book their own dinner.");
+
+        public static Error Conflict(string code, string description) =>
+            Error.Conflict($"Booking.{code}", description);
+
         public static Error UnknownBookingMode =>
             Error.Validation("Booking.UnknownBookingMode", "Unknown booking mode.");
 

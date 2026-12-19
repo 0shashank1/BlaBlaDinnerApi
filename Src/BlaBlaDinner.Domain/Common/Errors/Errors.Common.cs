@@ -18,5 +18,8 @@ public static partial class Errors
 
         public static Error NotFound(string code, string description) =>
             Error.NotFound(code, description);
+
+        public static Error Forbidden(string code, string description) =>
+            Error.Forbidden(code, description);
     }
 }

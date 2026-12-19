@@ -15,6 +15,8 @@ public interface IDinnerRepository
 
     Task<IReadOnlyList<DinnerRoot>> ListByHostAsync(HostId hostId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<DinnerRoot>> ListPublishedAsync(CancellationToken cancellationToken = default);
+
     Task AddAsync(DinnerRoot dinner, CancellationToken cancellationToken = default);
 
     Task SaveAsync(DinnerRoot dinner, int expectedVersion, CancellationToken cancellationToken = default);

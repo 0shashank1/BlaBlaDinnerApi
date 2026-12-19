@@ -26,6 +26,14 @@ public class DinnerRepository(BlaBlaDinnerDbContext dbContext) : IDinnerReposito
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DinnerRoot>> ListPublishedAsync(CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Dinners
+            .AsNoTracking()
+            .Where(dinner => dinner.Status == DinnerStatus.Published || dinner.Status == DinnerStatus.BookingClosed)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(DinnerRoot dinner, CancellationToken cancellationToken = default)
     {
         await _dbContext.AddAsync(dinner, cancellationToken);
