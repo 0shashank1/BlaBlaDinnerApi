@@ -92,6 +92,9 @@ public static partial class Errors
         public static Error Invalid(string field, string detail) =>
             Error.Validation("Dinner.Invalid", $"{field}: {detail}");
 
+        public static Error NotFound =>
+            Error.NotFound("Dinner.NotFound", "Dinner was not found.");
+
         public static Error NotDraft => Error.Conflict("Dinner.NotDraft", "Only a draft can be published.");
 
         public static Error NotPublished => Error.Conflict("Dinner.NotPublished", "Dinner is not published.");

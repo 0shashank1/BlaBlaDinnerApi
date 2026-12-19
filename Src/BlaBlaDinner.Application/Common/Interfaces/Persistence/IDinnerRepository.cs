@@ -13,6 +13,10 @@ public interface IDinnerRepository
 
     Task<DinnerRoot?> FindByIdAsync(DinnerId dinnerId, CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<DinnerRoot>> ListByHostAsync(HostId hostId, CancellationToken cancellationToken = default);
+
+    Task AddAsync(DinnerRoot dinner, CancellationToken cancellationToken = default);
+
     Task SaveAsync(DinnerRoot dinner, int expectedVersion, CancellationToken cancellationToken = default);
 
     /// <summary>Timer query: published dinners whose end time is before the given instant.</summary>
