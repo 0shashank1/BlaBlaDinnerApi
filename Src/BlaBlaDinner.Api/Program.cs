@@ -19,3 +19,6 @@ var app = builder.Build();
     app.MapControllers();
     app.Run();
 }
+
+// Exposed so WebApplicationFactory<Program> can bootstrap the API from integration tests.
+public partial class Program { }

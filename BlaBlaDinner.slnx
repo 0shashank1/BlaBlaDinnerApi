@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Src/" />
   <Folder Name="/tests/">
+    <Project Path="tests/BlaBlaDinner.Api.IntegrationTests/BlaBlaDinner.Api.IntegrationTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Api.UnitTests/BlaBlaDinner.Api.UnitTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Application.UnitTests/BlaBlaDinner.Application.UnitTests.csproj" />
     <Project Path="tests/BlaBlaDinner.Domain.UnitTests/BlaBlaDinner.Domain.UnitTests.csproj" />

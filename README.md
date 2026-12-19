@@ -67,6 +67,19 @@ Unversioned routes return `404`; responses include `api-supported-versions: 1.0`
 
 Full request/response and error documentation: [`Docs/Api/README.md`](Docs/Api/README.md).
 
+## Tests
+
+```bash
+dotnet test BlaBlaDinner.slnx
+```
+
+Integration tests live in `tests/BlaBlaDinner.Api.IntegrationTests`. They boot the real API
+pipeline with `WebApplicationFactory`, deterministic JWT settings, and in-memory persistence
+ports, so no running database is required. They cover routing/versioning, authentication, role
+policy (including the persisted-role admin re-check), validation, admin moderation flows, guest
+and host profile reads/writes, host-role grants, host-owned menu creation/queries, dinner
+authoring/publication/completion, and anonymous discovery.
+
 ## Notes
 
 - The solution uses MediatR + FluentValidation for application use cases.
