@@ -6,5 +6,5 @@ request:
   auth: inherit
 
 docs:
-  content: Menu authoring (create is live; the rest designed).
+  content: Menu authoring (create/list/get/section+item CRUD/reorder/activate/archive/clone). Create is available at POST /api/v1/menus (host from token) and POST /api/v1/hosts/{hostId}/menus (compatibility; hostId must match token).
   type: text/markdown

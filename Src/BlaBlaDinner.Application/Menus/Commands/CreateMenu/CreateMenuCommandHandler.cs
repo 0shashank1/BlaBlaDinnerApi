@@ -1,8 +1,8 @@
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
 using BlaBlaDinner.Application.Common.Interfaces.Services;
+using BlaBlaDinner.Application.Menus.Common;
 using BlaBlaDinner.Domain.Common.Errors;
 using BlaBlaDinner.Domain.Menu.MenuAggregate;
-using BlaBlaDinner.Domain.Menu.MenuAggregate.Enums;
 using BlaBlaDinner.Domain.Menu.MenuAggregate.ValueObjects;
 using ErrorOr;
 using MediatR;
@@ -24,19 +24,34 @@ public class CreateMenuCommandHandler(
         CreateMenuCommand request,
         CancellationToken cancellationToken)
     {
-        var hostId = HostId.Create(request.HostId);
-        if (hostId.IsError)
+        var actorHostId = HostId.Create(request.ActorUserId);
+        if (actorHostId.IsError)
         {
-            return hostId.Errors;
+            return actorHostId.Errors;
         }
 
-        var title = MenuTitle.Create(request.Name);
+        // Compatibility: legacy route passes hostId in path; it must match the token.
+        if (!string.IsNullOrWhiteSpace(request.HostId))
+        {
+            var routeHostId = HostId.Create(request.HostId);
+            if (routeHostId.IsError)
+            {
+                return routeHostId.Errors;
+            }
+
+            if (routeHostId.Value != actorHostId.Value)
+            {
+                return Errors.Menu.NotOwner;
+            }
+        }
+
+        var title = MenuTitle.Create(request.Title);
         if (title.IsError)
         {
             return title.Errors;
         }
 
-        var cuisine = Cuisine.Create(DefaultCuisine);
+        var cuisine = Cuisine.Create(string.IsNullOrWhiteSpace(request.Cuisine) ? DefaultCuisine : request.Cuisine);
         if (cuisine.IsError)
         {
             return cuisine.Errors;
@@ -44,36 +59,60 @@ public class CreateMenuCommandHandler(
 
         var utcNow = _dateTimeProvider.UtcNow;
         var menuResult = Menu.Create(
-            hostId.Value, title.Value, request.Description, cuisine.Value, utcNow);
+            actorHostId.Value, title.Value, request.Description ?? string.Empty, cuisine.Value, utcNow);
         if (menuResult.IsError)
         {
             return menuResult.Errors;
         }
 
         var menu = menuResult.Value;
-        foreach (var sectionRequest in request.Sections)
+        foreach (var sectionRequest in request.Sections ?? [])
         {
+            var courseType = MenuParsing.ParseCourseType(sectionRequest.CourseType);
+            if (courseType.IsError)
+            {
+                return courseType.Errors;
+            }
+
             var sectionResult = menu.AddSection(
                 sectionRequest.Name,
-                CourseType.Other,
+                courseType.Value,
                 sectionRequest.Description,
-                hostId.Value.Value,
+                actorHostId.Value.Value,
                 utcNow);
             if (sectionResult.IsError)
             {
                 return sectionResult.Errors;
             }
 
-            foreach (var itemRequest in sectionRequest.Items)
+            foreach (var itemRequest in sectionRequest.Items ?? [])
             {
+                var dietaryTags = MenuParsing.ParseDietaryTags(itemRequest.DietaryTags);
+                if (dietaryTags.IsError)
+                {
+                    return dietaryTags.Errors;
+                }
+
+                var allergens = MenuParsing.ParseAllergens(itemRequest.Allergens);
+                if (allergens.IsError)
+                {
+                    return allergens.Errors;
+                }
+
+                var spiceLevel = MenuParsing.ParseSpiceLevel(itemRequest.SpiceLevel);
+                if (spiceLevel.IsError)
+                {
+                    return spiceLevel.Errors;
+                }
+
                 var itemResult = menu.AddItem(
                     sectionResult.Value.Id,
                     itemRequest.Name,
-                    itemRequest.Description,
-                    [],
-                    [],
-                    SpiceLevel.None,
-                    hostId.Value.Value,
+                    itemRequest.Description ?? string.Empty,
+                    dietaryTags.Value,
+                    allergens.Value,
+                    spiceLevel.Value,
+                    actorHostId.Value.Value,
                     utcNow);
                 if (itemResult.IsError)
                 {

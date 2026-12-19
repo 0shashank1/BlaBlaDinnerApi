@@ -166,7 +166,16 @@ public sealed class Menu : AggregateRoot<MenuId>
         return section;
     }
 
-    public ErrorOr<Success> RenameSection(MenuSectionId sectionId, string name, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> RenameSection(MenuSectionId sectionId, string name, Guid actorId, DateTime utcNow) =>
+        UpdateSection(sectionId, name, null, actorId, utcNow, updateDescription: false);
+
+    public ErrorOr<Success> UpdateSection(
+        MenuSectionId sectionId,
+        string name,
+        string? description,
+        Guid actorId,
+        DateTime utcNow,
+        bool updateDescription = true)
     {
         var owner = EnsureOwner(actorId);
         if (owner.IsError)
@@ -199,6 +208,11 @@ public sealed class Menu : AggregateRoot<MenuId>
         }
 
         section.Value.Rename(sectionName.Value);
+        if (updateDescription)
+        {
+            section.Value.SetDescription(description);
+        }
+
         BumpVersion(utcNow);
         Raise(new MenuSectionRenamed(Id.Value, section.Value.Id.Value, sectionName.Value, utcNow));
         return Result.Success;

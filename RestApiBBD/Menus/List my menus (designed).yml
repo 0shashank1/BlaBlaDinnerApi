@@ -1,5 +1,5 @@
 info:
-  name: List my menus (designed)
+  name: List my menus
   type: http
   seq: 3
   tags:
@@ -8,14 +8,6 @@ info:
 http:
   method: GET
   url: "{{baseUrl}}/api/v1/menus"
-  params:
-    - name: limit
-      value: "20"
-      type: query
-    - name: cursor
-      value: ""
-      type: query
-      disabled: true
   auth: inherit
 
 settings:
@@ -25,125 +17,6 @@ settings:
   maxRedirects: 5
   forwardAuthorizationHeader: false
 
-examples:
-  - name: 200 Response
-    description: Menus owned by caller.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: GET
-      params:
-        - name: limit
-          value: "20"
-          type: query
-        - name: cursor
-          value: ""
-          type: query
-          disabled: true
-    response:
-      status: 200
-      statusText: OK
-      headers:
-        - name: Content-Type
-          value: application/json
-      body:
-        type: json
-        data: |-
-          {
-            "items": [
-              {
-                "id": "",
-                "hostId": "",
-                "title": "",
-                "description": "",
-                "cuisine": "",
-                "status": "DRAFT",
-                "version": 0,
-                "sections": [
-                  {
-                    "id": "",
-                    "name": "",
-                    "courseType": "STARTER",
-                    "description": "",
-                    "displayOrder": 0,
-                    "items": [
-                      {
-                        "id": "",
-                        "name": "",
-                        "description": "",
-                        "dietaryTags": [],
-                        "allergens": [],
-                        "spiceLevel": "NONE",
-                        "displayOrder": 0
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
-            "page": {
-              "nextCursor": "",
-              "limit": 0
-            }
-          }
-  - name: 401 Response
-    description: Missing or invalid bearer token.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: GET
-      params:
-        - name: limit
-          value: "20"
-          type: query
-        - name: cursor
-          value: ""
-          type: query
-          disabled: true
-    response:
-      status: 401
-      statusText: Unauthorized
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
-  - name: 500 Response
-    description: Unexpected server error.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: GET
-      params:
-        - name: limit
-          value: "20"
-          type: query
-        - name: cursor
-          value: ""
-          type: query
-          disabled: true
-    response:
-      status: 500
-      statusText: Internal Server Error
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
+docs:
+  content: Lists menus owned by the authenticated host (token sub). Returns 200 with an array of MenuResponse.
+  type: text/markdown

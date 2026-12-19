@@ -1,21 +1,20 @@
 namespace BlaBlaDinner.Contracts.Menus;
 
-public record CreateMenuRequest
-(
-    string Name,
-    string Description,
-    List<MenuSection> Sections
-);
+public record CreateMenuRequest(
+    string Title,
+    string? Description,
+    string? Cuisine,
+    List<CreateMenuSectionRequest> Sections);
 
-public record MenuSection
-(
+public record CreateMenuSectionRequest(
     string Name,
-    string Description,
-    List<MenuItem> Items
-);
+    string? CourseType,
+    string? Description,
+    List<CreateMenuItemRequest>? Items);
 
-public record MenuItem
-(
+public record CreateMenuItemRequest(
     string Name,
-    string Description
-);
+    string? Description,
+    List<string>? DietaryTags,
+    List<string>? Allergens,
+    string? SpiceLevel);

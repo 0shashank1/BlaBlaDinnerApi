@@ -29,7 +29,10 @@ public class ApiVersioningTests
 
             var route = controller.GetCustomAttribute<RouteAttribute>();
             Assert.NotNull(route);
-            Assert.StartsWith("api/v{version:apiVersion}/", route.Template);
+            Assert.True(
+                route.Template == "api/v{version:apiVersion}" ||
+                route.Template!.StartsWith("api/v{version:apiVersion}/"),
+                $"Unexpected route template: {route.Template}");
         }
     }
 

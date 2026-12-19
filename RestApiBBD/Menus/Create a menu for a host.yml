@@ -1,5 +1,5 @@
 info:
-  name: Create a menu for a host
+  name: Create a menu for a host (compatibility)
   type: http
   seq: 1
   tags:
@@ -12,21 +12,26 @@ http:
     - name: hostId
       value: ""
       type: path
-      description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+      description: Host id (GUID). Must match the authenticated host (token sub); mismatch returns 409 Menu.NotOwner.
   body:
     type: json
     data: |-
       {
-        "name": "Sunday lunch",
+        "title": "Sunday lunch",
         "description": "Home-cooked seasonal dishes",
+        "cuisine": "HYDERABADI",
         "sections": [
           {
             "name": "Mains",
+            "courseType": "MAIN",
             "description": "Served family style",
             "items": [
               {
                 "name": "Pasta",
-                "description": "Tomato and basil"
+                "description": "Tomato and basil",
+                "dietaryTags": ["VEGETARIAN"],
+                "allergens": ["GLUTEN"],
+                "spiceLevel": "MILD"
               }
             ]
           }
@@ -43,7 +48,7 @@ settings:
 
 examples:
   - name: 200 Response
-    description: Menu created. (Returns 200, not 201.)
+    description: Menu created (compatibility route). Returns 200.
     request:
       url: "{{baseUrl}}/api/v1/hosts/:hostId/menus"
       method: POST
@@ -51,21 +56,26 @@ examples:
         - name: hostId
           value: ""
           type: path
-          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+          description: Host id (GUID). Must match the authenticated host (token sub).
       body:
         type: json
         data: |-
           {
-            "name": "Sunday lunch",
+            "title": "Sunday lunch",
             "description": "Home-cooked seasonal dishes",
+            "cuisine": "HYDERABADI",
             "sections": [
               {
                 "name": "Mains",
+                "courseType": "MAIN",
                 "description": "Served family style",
                 "items": [
                   {
                     "name": "Pasta",
-                    "description": "Tomato and basil"
+                    "description": "Tomato and basil",
+                    "dietaryTags": ["VEGETARIAN"],
+                    "allergens": ["GLUTEN"],
+                    "spiceLevel": "MILD"
                   }
                 ]
               }
@@ -82,115 +92,38 @@ examples:
         data: |-
           {
             "id": "",
-            "name": "",
-            "description": "",
-            "cuisine": "UNKNOWN",
+            "hostId": "",
+            "title": "Sunday lunch",
+            "description": "Home-cooked seasonal dishes",
+            "cuisine": "HYDERABADI",
             "status": "DRAFT",
-            "items": [
+            "version": 1,
+            "clonedFrom": null,
+            "sections": [
               {
                 "id": "",
-                "name": "",
-                "description": "",
+                "name": "Mains",
+                "courseType": "MAIN",
+                "description": "Served family style",
+                "displayOrder": 1,
                 "items": [
                   {
                     "id": "",
-                    "name": "",
-                    "description": ""
+                    "name": "Pasta",
+                    "description": "Tomato and basil",
+                    "displayOrder": 1,
+                    "dietaryTags": ["VEGETARIAN"],
+                    "allergens": ["GLUTEN"],
+                    "spiceLevel": "MILD"
                   }
                 ]
               }
             ],
-            "hostId": "",
-            "createdDateTime": "",
-            "updatedDateTime": ""
-          }
-  - name: 400 Response
-    description: Validation failure (missing/invalid fields, limits).
-    request:
-      url: "{{baseUrl}}/api/v1/hosts/:hostId/menus"
-      method: POST
-      params:
-        - name: hostId
-          value: ""
-          type: path
-          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
-      body:
-        type: json
-        data: |-
-          {
-            "name": "Sunday lunch",
-            "description": "Home-cooked seasonal dishes",
-            "sections": [
-              {
-                "name": "Mains",
-                "description": "Served family style",
-                "items": [
-                  {
-                    "name": "Pasta",
-                    "description": "Tomato and basil"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 400
-      statusText: Bad Request
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: ""
-  - name: 401 Response
-    description: Missing or invalid bearer token.
-    request:
-      url: "{{baseUrl}}/api/v1/hosts/:hostId/menus"
-      method: POST
-      params:
-        - name: hostId
-          value: ""
-          type: path
-          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
-      body:
-        type: json
-        data: |-
-          {
-            "name": "Sunday lunch",
-            "description": "Home-cooked seasonal dishes",
-            "sections": [
-              {
-                "name": "Mains",
-                "description": "Served family style",
-                "items": [
-                  {
-                    "name": "Pasta",
-                    "description": "Tomato and basil"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 401
-      statusText: Unauthorized
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
+            "createdAtUtc": "",
+            "updatedAtUtc": ""
           }
   - name: 409 Response
-    description: Domain conflict (duplicate section/item name).
+    description: Route hostId does not match token, or duplicate name.
     request:
       url: "{{baseUrl}}/api/v1/hosts/:hostId/menus"
       method: POST
@@ -198,22 +131,21 @@ examples:
         - name: hostId
           value: ""
           type: path
-          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+          description: Host id (GUID). Must match the authenticated host (token sub).
       body:
         type: json
         data: |-
           {
-            "name": "Sunday lunch",
+            "title": "Sunday lunch",
             "description": "Home-cooked seasonal dishes",
+            "cuisine": "HYDERABADI",
             "sections": [
               {
                 "name": "Mains",
+                "courseType": "MAIN",
                 "description": "Served family style",
                 "items": [
-                  {
-                    "name": "Pasta",
-                    "description": "Tomato and basil"
-                  }
+                  { "name": "Pasta", "description": "Tomato and basil", "dietaryTags": [], "allergens": [], "spiceLevel": "NONE" }
                 ]
               }
             ]
@@ -229,62 +161,8 @@ examples:
         data: |-
           {
             "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
-            "title": "Section names must be unique within a menu.",
+            "title": "Only the owning host may modify this menu.",
             "status": 409,
-            "traceId": "00-9c1f0000000000000000000000000000-0000000000000001-01",
-            "errorCodes": [
-              "Menu.DuplicateSection"
-            ]
+            "traceId": "00-...",
+            "errorCodes": ["Menu.NotOwner"]
           }
-  - name: 500 Response
-    description: Unexpected server error.
-    request:
-      url: "{{baseUrl}}/api/v1/hosts/:hostId/menus"
-      method: POST
-      params:
-        - name: hostId
-          value: ""
-          type: path
-          description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
-      body:
-        type: json
-        data: |-
-          {
-            "name": "Sunday lunch",
-            "description": "Home-cooked seasonal dishes",
-            "sections": [
-              {
-                "name": "Mains",
-                "description": "Served family style",
-                "items": [
-                  {
-                    "name": "Pasta",
-                    "description": "Tomato and basil"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 500
-      statusText: Internal Server Error
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
-
-docs: |
-  Live endpoint. Creates a draft menu with sections and items.
-  The handler sets `Cuisine="UNKNOWN"`, `Status="DRAFT"`, section `courseType=Other`, and item dietary tags/allergens/spice to empty/None.
-  Authorization: any valid bearer token is accepted; **the caller is not checked against `hostId`** (current implementation limitation).

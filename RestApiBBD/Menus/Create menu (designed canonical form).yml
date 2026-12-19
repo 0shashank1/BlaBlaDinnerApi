@@ -1,5 +1,5 @@
 info:
-  name: Create menu (designed canonical form)
+  name: Create menu (canonical)
   type: http
   seq: 2
   tags:
@@ -12,21 +12,21 @@ http:
     type: json
     data: |-
       {
-        "title": "",
-        "description": "",
-        "cuisine": "",
+        "title": "Sunday lunch",
+        "description": "Home-cooked seasonal dishes",
+        "cuisine": "HYDERABADI",
         "sections": [
           {
-            "name": "",
-            "courseType": "STARTER",
-            "description": "",
+            "name": "Mains",
+            "courseType": "MAIN",
+            "description": "Served family style",
             "items": [
               {
-                "name": "",
-                "description": "",
-                "dietaryTags": [],
-                "allergens": [],
-                "spiceLevel": "NONE"
+                "name": "Pasta",
+                "description": "Tomato and basil",
+                "dietaryTags": ["VEGETARIAN"],
+                "allergens": ["GLUTEN"],
+                "spiceLevel": "MILD"
               }
             ]
           }
@@ -41,252 +41,6 @@ settings:
   maxRedirects: 5
   forwardAuthorizationHeader: false
 
-examples:
-  - name: 200 Response
-    description: Menu created.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "sections": [
-              {
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "items": [
-                  {
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 200
-      statusText: OK
-      headers:
-        - name: Content-Type
-          value: application/json
-      body:
-        type: json
-        data: |-
-          {
-            "id": "",
-            "hostId": "",
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "status": "DRAFT",
-            "version": 0,
-            "sections": [
-              {
-                "id": "",
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "displayOrder": 0,
-                "items": [
-                  {
-                    "id": "",
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE",
-                    "displayOrder": 0
-                  }
-                ]
-              }
-            ]
-          }
-  - name: 400 Response
-    description: Validation failure.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "sections": [
-              {
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "items": [
-                  {
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 400
-      statusText: Bad Request
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: ""
-  - name: 401 Response
-    description: Missing or invalid bearer token.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "sections": [
-              {
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "items": [
-                  {
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 401
-      statusText: Unauthorized
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
-  - name: 409 Response
-    description: Domain conflict / invariant violation.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "sections": [
-              {
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "items": [
-                  {
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 409
-      statusText: Conflict
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
-  - name: 500 Response
-    description: Unexpected server error.
-    request:
-      url: "{{baseUrl}}/api/v1/menus"
-      method: POST
-      body:
-        type: json
-        data: |-
-          {
-            "title": "",
-            "description": "",
-            "cuisine": "",
-            "sections": [
-              {
-                "name": "",
-                "courseType": "STARTER",
-                "description": "",
-                "items": [
-                  {
-                    "name": "",
-                    "description": "",
-                    "dietaryTags": [],
-                    "allergens": [],
-                    "spiceLevel": "NONE"
-                  }
-                ]
-              }
-            ]
-          }
-    response:
-      status: 500
-      statusText: Internal Server Error
-      headers:
-        - name: Content-Type
-          value: application/problem+json
-      body:
-        type: json
-        data: |-
-          {
-            "type": "",
-            "title": "",
-            "status": 0,
-            "detail": "",
-            "instance": "",
-            "traceId": "",
-            "errorCodes": []
-          }
-
-docs: Designed endpoint. Canonical menu creation where host comes from token and cuisine/course/dietary fields are caller-controlled.
+docs:
+  content: Canonical create. Host is taken from the bearer token (HOST role). Returns 200 with the created menu.
+  type: text/markdown

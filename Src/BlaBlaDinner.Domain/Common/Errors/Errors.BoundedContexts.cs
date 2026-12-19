@@ -74,6 +74,8 @@ public static partial class Errors
 
         public static Error ItemNotFound => Error.NotFound("Menu.ItemNotFound", "Item does not belong to this section.");
 
+        public static Error NotFound => Error.NotFound("Menu.NotFound", "Menu was not found.");
+
         public static Error NotOwner => Error.Conflict("Menu.NotOwner", "Only the owning host may modify this menu.");
 
         public static Error Archived => Error.Conflict("Menu.Archived", "Archived menus cannot be changed.");
