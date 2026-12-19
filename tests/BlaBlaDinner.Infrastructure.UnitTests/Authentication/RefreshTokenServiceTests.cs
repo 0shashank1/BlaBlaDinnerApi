@@ -31,7 +31,7 @@ public class RefreshTokenServiceTests
     {
         var service = CreateService();
         var token = service.Generate(UserId.CreateUnique(), SessionId.CreateUnique(), Now.AddDays(7));
-        var tampered = token.Value[..^1] + (token.Value[^1] == 'a' ? "b" : "a");
+        var tampered = Tamper(token.Value);
 
         Assert.True(service.VerifyHash(token.Value, token.Hash));
         Assert.False(service.VerifyHash(tampered, token.Hash));
@@ -42,7 +42,7 @@ public class RefreshTokenServiceTests
     {
         var service = CreateService();
         var token = service.Generate(UserId.CreateUnique(), SessionId.CreateUnique(), Now.AddDays(7));
-        var tampered = token.Value[..^1] + (token.Value[^1] == 'a' ? "b" : "a");
+        var tampered = Tamper(token.Value);
 
         var result = service.Validate(tampered, Now);
 
@@ -61,6 +61,19 @@ public class RefreshTokenServiceTests
 
         Assert.True(result.IsError);
         Assert.Equal("Auth.InvalidRefreshToken", result.FirstError.Code);
+    }
+
+    /// <summary>
+    /// Mutates a character inside the signature segment. The final base64url character carries
+    /// unused padding bits for a 32-byte HMAC, so changing only that character can decode to the
+    /// same bytes and produce a flaky "tampered token" test.
+    /// </summary>
+    private static string Tamper(string token)
+    {
+        var chars = token.ToCharArray();
+        var index = token.LastIndexOf('.') + 5;
+        chars[index] = chars[index] == 'A' ? 'B' : 'A';
+        return new string(chars);
     }
 
     private static RefreshTokenService CreateService() =>

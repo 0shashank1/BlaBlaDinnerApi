@@ -1,6 +1,6 @@
 # Reviews & ratings endpoints (designed)
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These endpoints come from `blabladinner-domain-model.md` §11 / §6.9 and `Docs/DomainModels/Architecture.md` §10. The reviews domain (`Src/BlaBlaDinner.Domain/Reviews/`) has aggregates and guards, but no HTTP controller, Contracts DTO, or handler exists. Calling these routes against the running API returns `404`. Routes are shown with the design sketch's `/api/v1` prefix.
+> **Status: IMPLEMENTED (MVP-3).** All endpoints below are live under `/api/v1` via `ReviewsController` and `RatingsController`, with Application handlers and Contracts DTOs. `GET /ratings/...` and `GET /reviews` are public; listing hidden reviews requires an `ADMIN` bearer token. Rating summaries are applied in the same unit of work for the MVP (no outbox/inbox pipeline yet) using idempotent domain methods, so swapping in an async consumer later does not change domain code. Routes are shown with the design sketch's `/api/v1` prefix.
 
 Domain context:
 

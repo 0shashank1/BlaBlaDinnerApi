@@ -509,6 +509,134 @@ namespace BlaBlaDinner.Infrastructure.Persistence.Migrations
                     b.ToTable("HostProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate.RatingSummary", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("Distribution")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Distribution");
+
+                    b.Property<string>("ProcessedReviewKeys")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ProcessedReviewKeys");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UpdatedAtUtc");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("Version");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RatingSummaries", (string)null);
+                });
+
+            modelBuilder.Entity("BlaBlaDinner.Domain.Reviews.ReviewAggregate.Review", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("BookingId");
+
+                    b.Property<Guid>("DinnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DinnerId");
+
+                    b.Property<DateTime>("EditableUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("EditableUntilUtc");
+
+                    b.Property<string>("Reports")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("Reports");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("Status");
+
+                    b.Property<Guid>("SubjectOwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("SubjectOwnerId");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("SubmittedAtUtc");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UpdatedAtUtc");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("Version");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Reviews", (string)null);
+                });
+
+            modelBuilder.Entity("BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ReviewOpportunity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("BookingId");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("CreatedAtUtc");
+
+                    b.Property<Guid>("DinnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DinnerId");
+
+                    b.Property<Guid>("GuestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("GuestId");
+
+                    b.Property<Guid>("HostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("HostId");
+
+                    b.Property<Guid>("MenuId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("MenuId");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("UpdatedAtUtc");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("Version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ReviewOpportunities_BookingId");
+
+                    b.ToTable("ReviewOpportunities", (string)null);
+                });
+
             modelBuilder.Entity("BlaBlaDinner.Infrastructure.Persistence.Configurations.GuestProfileReliabilityInboxEntry", b =>
                 {
                     b.Property<Guid>("GuestId")
@@ -1527,6 +1655,258 @@ namespace BlaBlaDinner.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Verification")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlaBlaDinner.Domain.Reviews.ReviewAggregate.Review", b =>
+                {
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.ReviewAggregate.Entities.ReviewReply", "Reply", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("AuthorId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ReplyAuthorId");
+
+                            b1.Property<string>("Body")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("ReplyBody");
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ReplyId");
+
+                            b1.Property<DateTime>("RepliedAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("RepliedAtUtc");
+
+                            b1.HasKey("ReviewId");
+
+                            b1.ToTable("Reviews");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewId");
+                        });
+
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.Shared.ReviewerRef", "Author", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Role")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("AuthorRole");
+
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("AuthorUserId");
+
+                            b1.HasKey("ReviewId");
+
+                            b1.ToTable("Reviews");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewId");
+                        });
+
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.Shared.SubjectRef", "Subject", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("SubjectId");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("SubjectType");
+
+                            b1.HasKey("ReviewId");
+
+                            b1.ToTable("Reviews");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewId");
+                        });
+
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.ReviewAggregate.ValueObjects.Rating", "Rating", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Overall")
+                                .HasColumnType("integer")
+                                .HasColumnName("Overall");
+
+                            b1.Property<string>("_criteria")
+                                .IsRequired()
+                                .HasColumnType("jsonb")
+                                .HasColumnName("Criteria");
+
+                            b1.HasKey("ReviewId");
+
+                            b1.ToTable("Reviews");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewId");
+                        });
+
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.Shared.ReviewText", "Text", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Body")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("Body");
+
+                            b1.Property<string>("Title")
+                                .HasMaxLength(120)
+                                .HasColumnType("character varying(120)")
+                                .HasColumnName("Title");
+
+                            b1.HasKey("ReviewId");
+
+                            b1.ToTable("Reviews");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewId");
+                        });
+
+                    b.Navigation("Author")
+                        .IsRequired();
+
+                    b.Navigation("Rating")
+                        .IsRequired();
+
+                    b.Navigation("Reply");
+
+                    b.Navigation("Subject")
+                        .IsRequired();
+
+                    b.Navigation("Text")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ReviewOpportunity", b =>
+                {
+                    b.OwnsMany("BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.Entities.ReviewSlot", "Slots", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTime?>("CompletedAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("CompletedAtUtc");
+
+                            b1.Property<Guid>("OpportunityId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid?>("ReviewId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("ReviewId");
+
+                            b1.Property<string>("Status")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("Status");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("OpportunityId")
+                                .HasDatabaseName("IX_ReviewSlots_OpportunityId");
+
+                            b1.ToTable("ReviewSlots", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("OpportunityId");
+
+                            b1.OwnsOne("BlaBlaDinner.Domain.Reviews.Shared.ReviewerRef", "Reviewer", b2 =>
+                                {
+                                    b2.Property<Guid>("ReviewSlotId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("Role")
+                                        .IsRequired()
+                                        .HasMaxLength(20)
+                                        .HasColumnType("character varying(20)")
+                                        .HasColumnName("ReviewerRole");
+
+                                    b2.Property<Guid>("UserId")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("ReviewerUserId");
+
+                                    b2.HasKey("ReviewSlotId");
+
+                                    b2.ToTable("ReviewSlots");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ReviewSlotId");
+                                });
+
+                            b1.OwnsOne("BlaBlaDinner.Domain.Reviews.Shared.SubjectRef", "Subject", b2 =>
+                                {
+                                    b2.Property<Guid>("ReviewSlotId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<Guid>("Id")
+                                        .HasColumnType("uuid")
+                                        .HasColumnName("SubjectId");
+
+                                    b2.Property<string>("Type")
+                                        .IsRequired()
+                                        .HasMaxLength(20)
+                                        .HasColumnType("character varying(20)")
+                                        .HasColumnName("SubjectType");
+
+                                    b2.HasKey("ReviewSlotId");
+
+                                    b2.ToTable("ReviewSlots");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ReviewSlotId");
+                                });
+
+                            b1.Navigation("Reviewer")
+                                .IsRequired();
+
+                            b1.Navigation("Subject")
+                                .IsRequired();
+                        });
+
+                    b.OwnsOne("BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate.ValueObjects.ReviewWindow", "Window", b1 =>
+                        {
+                            b1.Property<Guid>("ReviewOpportunityId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTime>("ClosesAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("WindowClosesAtUtc");
+
+                            b1.Property<DateTime>("OpensAtUtc")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("WindowOpensAtUtc");
+
+                            b1.HasKey("ReviewOpportunityId");
+
+                            b1.ToTable("ReviewOpportunities");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ReviewOpportunityId");
+                        });
+
+                    b.Navigation("Slots");
+
+                    b.Navigation("Window")
                         .IsRequired();
                 });
 

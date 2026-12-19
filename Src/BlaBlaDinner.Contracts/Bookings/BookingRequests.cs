@@ -12,3 +12,6 @@ public record RequestBookingRequest(
 public record AttendeeRequest(string DisplayName, string? DietaryNote, bool IsPrimary);
 
 public record CancelBookingRequest(string? Reason);
+
+/// <summary>Optional host note attached to an approval or rejection decision.</summary>
+public record HostDecisionRequest(string? Reason);

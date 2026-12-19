@@ -253,5 +253,11 @@ public static partial class Errors
 
         public static Error UnknownSubjectType =>
             Error.Validation("Review.UnknownSubjectType", "Unknown review subject type.");
+
+        public static Error AlreadySubmitted =>
+            Error.Conflict("Review.AlreadySubmitted", "A review was already submitted for this booking and subject.");
+
+        public static Error OpportunityNotFound =>
+            Error.NotFound("ReviewOpportunity.NotFound", "No review opportunity exists for this booking.");
     }
 }

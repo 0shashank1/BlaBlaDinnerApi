@@ -8,13 +8,17 @@ namespace BlaBlaDinner.Domain.Reviews.ReviewAggregate.ValueObjects;
 /// <summary>Overall score plus optional per-criterion scores for one review.</summary>
 public sealed class Rating : ValueObject
 {
+    private readonly List<CriterionScore> _criteria = [];
+
     public RatingScore Overall { get; }
-    public IReadOnlyList<CriterionScore> Criteria { get; }
+    public IReadOnlyList<CriterionScore> Criteria => _criteria.AsReadOnly();
+
+    private Rating() { }
 
     private Rating(RatingScore overall, IEnumerable<CriterionScore> criteria)
     {
         Overall = overall;
-        Criteria = criteria.ToList().AsReadOnly();
+        _criteria.AddRange(criteria);
     }
 
     public static ErrorOr<Rating> Create(

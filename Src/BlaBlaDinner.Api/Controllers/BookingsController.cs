@@ -1,5 +1,8 @@
 using Asp.Versioning;
+using BlaBlaDinner.Application.Bookings.Commands.ApproveBooking;
 using BlaBlaDinner.Application.Bookings.Commands.CancelBookingByGuest;
+using BlaBlaDinner.Application.Bookings.Commands.RecordNoShow;
+using BlaBlaDinner.Application.Bookings.Commands.RejectBooking;
 using BlaBlaDinner.Application.Bookings.Commands.RequestBooking;
 using BlaBlaDinner.Application.Bookings.Queries.GetBooking;
 using BlaBlaDinner.Application.Bookings.Queries.GetBookingQuote;
@@ -90,6 +93,54 @@ public class BookingsController(ISender mediator, IMapper mapper) : ApiControlle
         }
 
         var result = await _mediator.Send(new CancelBookingByGuestCommand(userId.Value, id, request?.Reason));
+        return result.Match(
+            booking => Ok(_mapper.Map<BookingResponse>(booking)),
+            errors => Problem(errors));
+    }
+
+    /// <summary>Host-only decision; the aggregate verifies that the caller owns the dinner.</summary>
+    [Authorize(Roles = "HOST")]
+    [HttpPost("bookings/{id:guid}/approve")]
+    public async Task<IActionResult> Approve(Guid id, HostDecisionRequest? request)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(
+            new ApproveBookingCommand(userId.Value, id, request?.Reason));
+        return result.Match(
+            booking => Ok(_mapper.Map<BookingResponse>(booking)),
+            errors => Problem(errors));
+    }
+
+    [Authorize(Roles = "HOST")]
+    [HttpPost("bookings/{id:guid}/reject")]
+    public async Task<IActionResult> Reject(Guid id, HostDecisionRequest? request)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(
+            new RejectBookingCommand(userId.Value, id, request?.Reason));
+        return result.Match(
+            booking => Ok(_mapper.Map<BookingResponse>(booking)),
+            errors => Problem(errors));
+    }
+
+    [Authorize(Roles = "HOST")]
+    [HttpPost("bookings/{id:guid}/no-show")]
+    public async Task<IActionResult> RecordNoShow(Guid id)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new RecordNoShowCommand(userId.Value, id));
         return result.Match(
             booking => Ok(_mapper.Map<BookingResponse>(booking)),
             errors => Problem(errors));

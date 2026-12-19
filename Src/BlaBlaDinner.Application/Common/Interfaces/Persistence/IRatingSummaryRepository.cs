@@ -10,6 +10,8 @@ public interface IRatingSummaryRepository
         SubjectRef subject,
         CancellationToken cancellationToken = default);
 
+    Task AddAsync(RatingSummary summary, CancellationToken cancellationToken = default);
+
     Task SaveAsync(
         RatingSummary summary,
         int expectedVersion,

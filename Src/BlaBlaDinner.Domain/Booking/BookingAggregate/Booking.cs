@@ -227,7 +227,8 @@ public sealed class Booking : AggregateRoot<BookingId>
     /// <summary>
     /// INSTANT saga step uses DecisionBy.System; host approval uses DecisionBy.Host (I-BKG-9).
     /// </summary>
-    public ErrorOr<Success> Confirm(DecisionBy decidedBy, Guid actorId, DateTime utcNow)
+    public ErrorOr<Success> Confirm(
+        DecisionBy decidedBy, Guid actorId, DateTime utcNow, string? reason = null)
     {
         var notTerminal = EnsureNotTerminal();
         if (notTerminal.IsError)
@@ -249,7 +250,7 @@ public sealed class Booking : AggregateRoot<BookingId>
             }
         }
 
-        var decision = Decision.Create(utcNow, decidedBy);
+        var decision = Decision.Create(utcNow, decidedBy, reason);
         if (decision.IsError)
         {
             return decision.Errors;

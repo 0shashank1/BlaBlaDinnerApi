@@ -20,6 +20,8 @@ public class ApiVersioningTests
             typeof(DinnersController),
             typeof(DiscoveryController),
             typeof(BookingsController),
+            typeof(ReviewsController),
+            typeof(RatingsController),
             typeof(ProfileController),
             typeof(PublicHostProfileController)
         ];

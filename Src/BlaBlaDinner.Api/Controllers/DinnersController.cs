@@ -1,11 +1,14 @@
 using Asp.Versioning;
+using BlaBlaDinner.Application.Dinners.Commands.CompleteDinner;
 using BlaBlaDinner.Application.Dinners.Commands.DraftDinner;
 using BlaBlaDinner.Application.Dinners.Commands.PublishDinner;
 using BlaBlaDinner.Application.Dinners.Commands.SetDinnerCapacityAndPrice;
 using BlaBlaDinner.Application.Dinners.Commands.SetDinnerPolicies;
 using BlaBlaDinner.Application.Dinners.Commands.SetDinnerSchedule;
 using BlaBlaDinner.Application.Dinners.Commands.SetDinnerVenue;
+using BlaBlaDinner.Application.Dinners.Queries.ListDinnerBookings;
 using BlaBlaDinner.Application.Dinners.Queries.ListHostDinners;
+using BlaBlaDinner.Contracts.Bookings;
 using BlaBlaDinner.Contracts.Dinners;
 using BlaBlaDinner.Domain.Common.Errors;
 using MapsterMapper;
@@ -148,6 +151,34 @@ public class DinnersController(ISender mediator, IMapper mapper) : ApiController
         var result = await _mediator.Send(new PublishDinnerCommand(userId.Value, id));
         return result.Match(
             dinner => Ok(_mapper.Map<DinnerResponse>(dinner)),
+            errors => Problem(errors));
+    }
+
+    [HttpPost("dinners/{id:guid}/complete")]
+    public async Task<IActionResult> Complete(Guid id)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new CompleteDinnerCommand(userId.Value, id));
+        return result.Match(
+            dinner => Ok(_mapper.Map<DinnerResponse>(dinner)),
+            errors => Problem(errors));
+    }
+
+    [HttpGet("dinners/{id:guid}/bookings")]
+    public async Task<IActionResult> ListBookings(Guid id)
+    {
+        if (!TryGetUserId(out var userId))
+        {
+            return Problem([Errors.Authentication.InvalidAccessToken]);
+        }
+
+        var result = await _mediator.Send(new ListDinnerBookingsQuery(userId.Value, id));
+        return result.Match(
+            bookings => Ok(bookings.Select(_mapper.Map<BookingResponse>).ToList()),
             errors => Problem(errors));
     }
 

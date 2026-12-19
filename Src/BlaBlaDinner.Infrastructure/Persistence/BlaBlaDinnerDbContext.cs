@@ -4,6 +4,9 @@ using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
 using BlaBlaDinner.Domain.Menu.MenuAggregate;
 using BlaBlaDinner.Domain.Profiles.GuestProfileAggregate;
 using BlaBlaDinner.Domain.Profiles.HostProfileAggregate;
+using BlaBlaDinner.Domain.Reviews.RatingSummaryAggregate;
+using BlaBlaDinner.Domain.Reviews.ReviewAggregate;
+using BlaBlaDinner.Domain.Reviews.ReviewOpportunityAggregate;
 using BlaBlaDinner.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +22,9 @@ public class BlaBlaDinnerDbContext(DbContextOptions<BlaBlaDinnerDbContext> optio
     public DbSet<Menu> Menus { get; set; } = null!;
     public DbSet<Dinner> Dinners { get; set; } = null!;
     public DbSet<Booking> Bookings { get; set; } = null!;
+    public DbSet<ReviewOpportunity> ReviewOpportunities { get; set; } = null!;
+    public DbSet<Review> Reviews { get; set; } = null!;
+    public DbSet<RatingSummary> RatingSummaries { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -60,6 +60,16 @@ public class BookingRepository(BlaBlaDinnerDbContext dbContext) : IBookingReposi
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<BookingRoot>> ListByDinnerAsync(
+        DinnerId dinnerId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.Bookings
+            .AsNoTracking()
+            .Where(booking => booking.DinnerId == dinnerId)
+            .OrderByDescending(booking => booking.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(BookingRoot booking, CancellationToken cancellationToken = default)
     {
         await _dbContext.AddAsync(booking, cancellationToken);

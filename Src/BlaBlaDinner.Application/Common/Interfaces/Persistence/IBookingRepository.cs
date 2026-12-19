@@ -24,6 +24,9 @@ public interface IBookingRepository
 
     Task<IReadOnlyList<BookingRoot>> ListByGuestAsync(GuestId guestId, CancellationToken cancellationToken = default);
 
+    /// <summary>Host-scoped query: every booking that belongs to one dinner.</summary>
+    Task<IReadOnlyList<BookingRoot>> ListByDinnerAsync(DinnerId dinnerId, CancellationToken cancellationToken = default);
+
     Task AddAsync(BookingRoot booking, CancellationToken cancellationToken = default);
 
     Task SaveAsync(BookingRoot booking, int expectedVersion, CancellationToken cancellationToken = default);

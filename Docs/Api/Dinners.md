@@ -1,6 +1,6 @@
 # Dinner endpoints (designed)
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These endpoints come from `blabladinner-domain-model.md` §11 / `Docs/DomainModels/Architecture.md` §10 and the `Dinner` aggregate (§6.6). No controller, Contracts DTO, or Application handler exists for them; calling these routes against the running API returns `404`. Routes are shown with the design sketch's `/api/v1` prefix.
+> **Status: PARTIALLY IMPLEMENTED (MVP-1 + MVP-3).** Draft, venue, schedule, capacity/price, policies, publish, completion, host dinner list and host booking list are live under `/api/v1` via `DinnersController`. `close-booking`, `reopen-booking` and `cancel` remain designed only and still return `404`. Routes are shown with the design sketch's `/api/v1` prefix.
 
 Domain rules reused by every endpoint below:
 

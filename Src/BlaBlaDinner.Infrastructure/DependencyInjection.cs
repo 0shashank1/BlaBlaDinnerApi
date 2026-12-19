@@ -44,6 +44,9 @@ public static class DependencyInjection
         services.AddScoped<IMenuRepository, MenuRepository>();
         services.AddScoped<IDinnerRepository, DinnerRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IReviewOpportunityRepository, ReviewOpportunityRepository>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IRatingSummaryRepository, RatingSummaryRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;

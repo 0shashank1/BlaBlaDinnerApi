@@ -1,6 +1,6 @@
 # Booking & billing endpoints (designed)
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These endpoints come from `blabladinner-domain-model.md` §11 / §6.8 / §8.3 and `Docs/DomainModels/Architecture.md` §10. The booking domain (`Src/BlaBlaDinner.Domain/Booking/`) has aggregates and guards, but no HTTP controller, Contracts DTO, or Application handler exists. Calling these routes against the running API returns `404`. Routes are shown with the design sketch's `/api/v1` prefix.
+> **Status: IMPLEMENTED (MVP-2 + MVP-3).** All endpoints below are live under `/api/v1` via `BookingsController`, with Application handlers and Contracts DTOs. Host decisions (`approve`/`reject`/`no-show`) require a `HOST` bearer token; the aggregate verifies dinner ownership. Routes are shown with the design sketch's `/api/v1` prefix.
 
 Domain context:
 
