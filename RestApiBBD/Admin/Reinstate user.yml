@@ -1,5 +1,5 @@
 info:
-  name: Reinstate user (designed)
+  name: Reinstate user
   type: http
   seq: 2
   tags:
@@ -23,7 +23,7 @@ settings:
 
 examples:
   - name: 200 Response
-    description: User reinstated.
+    description: User reinstated. Repeating the call is idempotent.
     request:
       url: "{{baseUrl}}/api/v1/admin/users/:id/reinstate"
       method: POST
@@ -65,14 +65,14 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 401,
             "detail": "",
             "instance": "",
             "traceId": "",
             "errorCodes": []
           }
   - name: 403 Response
-    description: Authenticated but not authorized.
+    description: Authenticated but the caller is not an administrator.
     request:
       url: "{{baseUrl}}/api/v1/admin/users/:id/reinstate"
       method: POST
@@ -92,14 +92,14 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
-            "detail": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Admin.Forbidden"]
           }
   - name: 404 Response
-    description: Resource not found.
+    description: User not found.
     request:
       url: "{{baseUrl}}/api/v1/admin/users/:id/reinstate"
       method: POST
@@ -118,12 +118,12 @@ examples:
         data: |-
           {
             "type": "",
-            "title": "",
-            "status": 0,
+            "title": "User was not found.",
+            "status": 404,
             "detail": "",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["IAM.UserNotFound"]
           }
   - name: 500 Response
     description: Unexpected server error.
@@ -146,7 +146,7 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 500,
             "detail": "",
             "instance": "",
             "traceId": "",

@@ -1,23 +1,17 @@
 info:
-  name: Suspend user (designed)
+  name: Restore review
   type: http
-  seq: 1
+  seq: 4
   tags:
     - Admin
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+  url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
   params:
     - name: id
       value: ""
       type: path
-  body:
-    type: json
-    data: |-
-      {
-        "reason": ""
-      }
   auth: inherit
 
 settings:
@@ -29,20 +23,14 @@ settings:
 
 examples:
   - name: 200 Response
-    description: User suspended.
+    description: Review restored and score added back to ratings. Repeating the call is idempotent.
     request:
-      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
       method: POST
       params:
         - name: id
           value: ""
           type: path
-      body:
-        type: json
-        data: |-
-          {
-            "reason": ""
-          }
     response:
       status: 200
       statusText: OK
@@ -54,23 +42,17 @@ examples:
         data: |-
           {
             "id": "",
-            "status": "ACTIVE"
+            "status": "PUBLISHED"
           }
   - name: 401 Response
     description: Missing or invalid bearer token.
     request:
-      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
       method: POST
       params:
         - name: id
           value: ""
           type: path
-      body:
-        type: json
-        data: |-
-          {
-            "reason": ""
-          }
     response:
       status: 401
       statusText: Unauthorized
@@ -83,27 +65,21 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 401,
             "detail": "",
             "instance": "",
             "traceId": "",
             "errorCodes": []
           }
   - name: 403 Response
-    description: Authenticated but not authorized.
+    description: Authenticated but the caller is not an administrator.
     request:
-      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
       method: POST
       params:
         - name: id
           value: ""
           type: path
-      body:
-        type: json
-        data: |-
-          {
-            "reason": ""
-          }
     response:
       status: 403
       statusText: Forbidden
@@ -116,27 +92,21 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
-            "detail": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Admin.Forbidden"]
           }
   - name: 404 Response
-    description: Resource not found.
+    description: Review not found.
     request:
-      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
       method: POST
       params:
         - name: id
           value: ""
           type: path
-      body:
-        type: json
-        data: |-
-          {
-            "reason": ""
-          }
     response:
       status: 404
       statusText: Not Found
@@ -148,28 +118,22 @@ examples:
         data: |-
           {
             "type": "",
-            "title": "",
-            "status": 0,
+            "title": "Review was not found.",
+            "status": 404,
             "detail": "",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Review.NotFound"]
           }
   - name: 500 Response
     description: Unexpected server error.
     request:
-      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
       method: POST
       params:
         - name: id
           value: ""
           type: path
-      body:
-        type: json
-        data: |-
-          {
-            "reason": ""
-          }
     response:
       status: 500
       statusText: Internal Server Error
@@ -182,7 +146,7 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 500,
             "detail": "",
             "instance": "",
             "traceId": "",

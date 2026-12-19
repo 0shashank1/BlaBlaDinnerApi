@@ -1,13 +1,13 @@
 info:
-  name: Hide review (designed)
+  name: Suspend user
   type: http
-  seq: 3
+  seq: 1
   tags:
     - Admin
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+  url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
   params:
     - name: id
       value: ""
@@ -16,7 +16,7 @@ http:
     type: json
     data: |-
       {
-        "reason": ""
+        "reason": "Repeated policy violations"
       }
   auth: inherit
 
@@ -29,9 +29,9 @@ settings:
 
 examples:
   - name: 200 Response
-    description: Review hidden.
+    description: User suspended. Repeating the call is idempotent.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
       method: POST
       params:
         - name: id
@@ -41,7 +41,7 @@ examples:
         type: json
         data: |-
           {
-            "reason": ""
+            "reason": "Repeated policy violations"
           }
     response:
       status: 200
@@ -54,12 +54,12 @@ examples:
         data: |-
           {
             "id": "",
-            "status": "PUBLISHED"
+            "status": "SUSPENDED"
           }
-  - name: 401 Response
-    description: Missing or invalid bearer token.
+  - name: 400 Response
+    description: Missing or overlong reason.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
       method: POST
       params:
         - name: id
@@ -70,6 +70,39 @@ examples:
         data: |-
           {
             "reason": ""
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errors": {}
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Repeated policy violations"
           }
     response:
       status: 401
@@ -83,16 +116,16 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 401,
             "detail": "",
             "instance": "",
             "traceId": "",
             "errorCodes": []
           }
   - name: 403 Response
-    description: Authenticated but not authorized.
+    description: Authenticated but the caller is not an administrator.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
       method: POST
       params:
         - name: id
@@ -102,7 +135,7 @@ examples:
         type: json
         data: |-
           {
-            "reason": ""
+            "reason": "Repeated policy violations"
           }
     response:
       status: 403
@@ -116,16 +149,16 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
-            "detail": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Admin.Forbidden"]
           }
   - name: 404 Response
-    description: Resource not found.
+    description: User not found.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
       method: POST
       params:
         - name: id
@@ -135,7 +168,7 @@ examples:
         type: json
         data: |-
           {
-            "reason": ""
+            "reason": "Repeated policy violations"
           }
     response:
       status: 404
@@ -148,17 +181,17 @@ examples:
         data: |-
           {
             "type": "",
-            "title": "",
-            "status": 0,
+            "title": "User was not found.",
+            "status": 404,
             "detail": "",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["IAM.UserNotFound"]
           }
-  - name: 500 Response
-    description: Unexpected server error.
+  - name: 409 Response
+    description: An administrator cannot suspend their own account.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
       method: POST
       params:
         - name: id
@@ -168,7 +201,40 @@ examples:
         type: json
         data: |-
           {
-            "reason": ""
+            "reason": "Repeated policy violations"
+          }
+    response:
+      status: 409
+      statusText: Conflict
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "An administrator cannot suspend their own account.",
+            "status": 409,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errorCodes": ["Admin.CannotSuspendSelf"]
+          }
+  - name: 500 Response
+    description: Unexpected server error.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/users/:id/suspend"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Repeated policy violations"
           }
     response:
       status: 500
@@ -182,7 +248,7 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 500,
             "detail": "",
             "instance": "",
             "traceId": "",

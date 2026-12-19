@@ -42,7 +42,7 @@ tags:
   - name: Reviews & Ratings
     description: Review opportunities, reviews, and ratings (designed).
   - name: Admin
-    description: Moderation operations (designed).
+    description: Admin-only moderation operations (live).
   - name: Errors
     description: Internal exception-handler target.
 security:
@@ -1178,28 +1178,32 @@ paths:
   /api/v1/admin/users/{id}/suspend:
     post:
       tags: [Admin]
-      summary: Suspend user (designed)
+      summary: Suspend user
       operationId: suspendUser
-      x-implementation-status: designed
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Self-suspension is rejected with 409.
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/AdminReasonRequest'
       responses:
-        '200': { description: User suspended., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
+        '200': { description: User suspended (idempotent)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/admin/users/{id}/reinstate:
     post:
       tags: [Admin]
-      summary: Reinstate user (designed)
+      summary: Reinstate user
       operationId: reinstateUser
-      x-implementation-status: designed
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Already-active accounts return 200 unchanged.
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       responses:
         '200': { description: User reinstated., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
@@ -1210,18 +1214,20 @@ paths:
   /api/v1/admin/reviews/{id}/hide:
     post:
       tags: [Admin]
-      summary: Hide review (designed)
+      summary: Hide review
       operationId: hideReview
-      x-implementation-status: designed
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. The score is removed from the rating summary in the same transaction.
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/AdminReasonRequest'
       responses:
-        '200': { description: Review hidden., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }
+        '200': { description: Review hidden (idempotent)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1229,9 +1235,10 @@ paths:
   /api/v1/admin/reviews/{id}/restore:
     post:
       tags: [Admin]
-      summary: Restore review (designed)
+      summary: Restore review
       operationId: restoreReview
-      x-implementation-status: designed
+      x-implementation-status: live
+      description: Requires an ADMIN bearer token. Already-published reviews return 200 unchanged.
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
       responses:
         '200': { description: Review restored., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }

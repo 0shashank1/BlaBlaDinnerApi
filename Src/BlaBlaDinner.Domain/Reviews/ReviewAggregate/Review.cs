@@ -212,8 +212,11 @@ public sealed class Review : AggregateRoot<ReviewId>
         return Result.Success;
     }
 
-    /// <summary>I-REV-9: hiding removes the score from RatingSummary (handled downstream).</summary>
-    public void Hide(Guid moderatorId, DateTime utcNow)
+    /// <summary>
+    /// I-REV-9: hiding removes the score from RatingSummary (handled downstream).
+    /// Naturally idempotent: a repeat call raises no event and does not bump the version.
+    /// </summary>
+    public void Hide(Guid moderatorId, DateTime utcNow, string? reason = null)
     {
         if (Status == ReviewStatus.Hidden)
         {
@@ -222,10 +225,12 @@ public sealed class Review : AggregateRoot<ReviewId>
 
         Status = ReviewStatus.Hidden;
         BumpVersion(utcNow);
-        Raise(new ReviewHidden(Id.Value, moderatorId, Rating.Overall.Value, utcNow));
+        Raise(new ReviewHidden(
+            Id.Value, moderatorId, Rating.Overall.Value, utcNow, reason?.Trim()));
     }
 
-    public void Restore(Guid moderatorId, DateTime utcNow)
+    /// <summary>Naturally idempotent restoration of a hidden review.</summary>
+    public void Restore(Guid moderatorId, DateTime utcNow, string? reason = null)
     {
         if (Status == ReviewStatus.Published)
         {
@@ -234,7 +239,8 @@ public sealed class Review : AggregateRoot<ReviewId>
 
         Status = ReviewStatus.Published;
         BumpVersion(utcNow);
-        Raise(new ReviewRestored(Id.Value, moderatorId, Rating.Overall.Value, utcNow));
+        Raise(new ReviewRestored(
+            Id.Value, moderatorId, Rating.Overall.Value, utcNow, reason?.Trim()));
     }
 
     public IReadOnlyList<DomainEvent> PullDomainEvents()

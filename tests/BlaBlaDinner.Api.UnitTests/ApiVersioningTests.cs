@@ -1,6 +1,7 @@
 using System.Reflection;
 using Asp.Versioning;
 using BlaBlaDinner.Api.Controllers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -16,6 +17,7 @@ public class ApiVersioningTests
         [
             typeof(AuthenticationController),
             typeof(IdentityController),
+            typeof(AdminController),
             typeof(MenusController),
             typeof(DinnersController),
             typeof(DiscoveryController),
@@ -39,6 +41,32 @@ public class ApiVersioningTests
                 route.Template!.StartsWith("api/v{version:apiVersion}/"),
                 $"Unexpected route template: {route.Template}");
         }
+    }
+
+    [Fact]
+    public void AdminController_RequiresAdminRole()
+    {
+        // ApiController also carries [Authorize], so the inherited attribute is present too.
+        var attributes = typeof(AdminController).GetCustomAttributes<AuthorizeAttribute>(inherit: true);
+
+        Assert.Contains(attributes, attribute => attribute.Roles == "ADMIN");
+    }
+
+    [Fact]
+    public void AdminController_ExposesTheFourModerationRoutes()
+    {
+        var actions = typeof(AdminController)
+            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(method => method.DeclaringType == typeof(AdminController))
+            .ToDictionary(
+                method => method.Name,
+                method => method.GetCustomAttribute<HttpPostAttribute>()?.Template);
+
+        Assert.Equal(4, actions.Count);
+        Assert.Equal("admin/users/{id:guid}/suspend", actions["SuspendUser"]);
+        Assert.Equal("admin/users/{id:guid}/reinstate", actions["ReinstateUser"]);
+        Assert.Equal("admin/reviews/{id:guid}/hide", actions["HideReview"]);
+        Assert.Equal("admin/reviews/{id:guid}/restore", actions["RestoreReview"]);
     }
 
     [Fact]

@@ -278,9 +278,9 @@ public class ReviewAggregateTests
         var review = ReviewTestData.Submit(out _, out _, out _);
         var moderatorId = Guid.NewGuid();
 
-        review.Hide(moderatorId, Now.AddHours(1));
+        review.Hide(moderatorId, Now.AddHours(1), "Contains personal information");
         var eventCount = review.DomainEvents.Count;
-        review.Hide(moderatorId, Now.AddHours(2));
+        review.Hide(moderatorId, Now.AddHours(2), "Duplicate request");
 
         Assert.Equal(ReviewStatus.Hidden, review.Status);
         Assert.Equal(2, review.Version);
@@ -288,6 +288,7 @@ public class ReviewAggregateTests
         var evt = Assert.IsType<ReviewHidden>(review.DomainEvents.Last());
         Assert.Equal(moderatorId, evt.ModeratorId);
         Assert.Equal(4, evt.Score);
+        Assert.Equal("Contains personal information", evt.Reason);
     }
 
     [Fact]
@@ -298,9 +299,9 @@ public class ReviewAggregateTests
         review.PullDomainEvents();
         var moderatorId = Guid.NewGuid();
 
-        review.Restore(moderatorId, Now.AddHours(2));
+        review.Restore(moderatorId, Now.AddHours(2), "Appeal accepted");
         var version = review.Version;
-        review.Restore(moderatorId, Now.AddHours(3));
+        review.Restore(moderatorId, Now.AddHours(3), "Duplicate request");
 
         Assert.Equal(ReviewStatus.Published, review.Status);
         Assert.Equal(version, review.Version);

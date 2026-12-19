@@ -34,6 +34,19 @@ public static partial class Errors
             Error.Conflict("IAM.SessionNotActive", "Cannot rotate an expired or revoked session.");
     }
 
+    /// <summary>Moderation errors. Forbidden maps to HTTP 403; self-suspension to 409.</summary>
+    public static class Admin
+    {
+        public static Error Forbidden =>
+            Error.Forbidden("Admin.Forbidden", "Administrator role is required.");
+
+        public static Error CannotSuspendSelf =>
+            Error.Conflict("Admin.CannotSuspendSelf", "An administrator cannot suspend their own account.");
+
+        public static Error Required(string field) =>
+            Error.Validation("Admin.Required", $"{field} is required.");
+    }
+
     public static class Profile
     {
         public static Error Required(string field) =>

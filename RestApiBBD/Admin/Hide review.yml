@@ -1,17 +1,23 @@
 info:
-  name: Restore review (designed)
+  name: Hide review
   type: http
-  seq: 4
+  seq: 3
   tags:
     - Admin
 
 http:
   method: POST
-  url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+  url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
   params:
     - name: id
       value: ""
       type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Contains personal information"
+      }
   auth: inherit
 
 settings:
@@ -23,14 +29,20 @@ settings:
 
 examples:
   - name: 200 Response
-    description: Review restored.
+    description: Review hidden and score removed from ratings. Repeating the call is idempotent.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
       method: POST
       params:
         - name: id
           value: ""
           type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Contains personal information"
+          }
     response:
       status: 200
       statusText: OK
@@ -42,17 +54,56 @@ examples:
         data: |-
           {
             "id": "",
-            "status": "PUBLISHED"
+            "status": "HIDDEN"
           }
-  - name: 401 Response
-    description: Missing or invalid bearer token.
+  - name: 400 Response
+    description: Missing or overlong reason.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
       method: POST
       params:
         - name: id
           value: ""
           type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": ""
+          }
+    response:
+      status: 400
+      statusText: Bad Request
+      headers:
+        - name: Content-Type
+          value: application/problem+json
+      body:
+        type: json
+        data: |-
+          {
+            "type": "",
+            "title": "One or more validation errors occurred.",
+            "status": 400,
+            "detail": "",
+            "instance": "",
+            "traceId": "",
+            "errors": {}
+          }
+  - name: 401 Response
+    description: Missing or invalid bearer token.
+    request:
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
+      method: POST
+      params:
+        - name: id
+          value: ""
+          type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Contains personal information"
+          }
     response:
       status: 401
       statusText: Unauthorized
@@ -65,21 +116,27 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 401,
             "detail": "",
             "instance": "",
             "traceId": "",
             "errorCodes": []
           }
   - name: 403 Response
-    description: Authenticated but not authorized.
+    description: Authenticated but the caller is not an administrator.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
       method: POST
       params:
         - name: id
           value: ""
           type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Contains personal information"
+          }
     response:
       status: 403
       statusText: Forbidden
@@ -92,21 +149,27 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
-            "detail": "",
+            "status": 403,
+            "detail": "Administrator role is required.",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Admin.Forbidden"]
           }
   - name: 404 Response
-    description: Resource not found.
+    description: Review not found.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
       method: POST
       params:
         - name: id
           value: ""
           type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Contains personal information"
+          }
     response:
       status: 404
       statusText: Not Found
@@ -118,22 +181,28 @@ examples:
         data: |-
           {
             "type": "",
-            "title": "",
-            "status": 0,
+            "title": "Review was not found.",
+            "status": 404,
             "detail": "",
             "instance": "",
             "traceId": "",
-            "errorCodes": []
+            "errorCodes": ["Review.NotFound"]
           }
   - name: 500 Response
     description: Unexpected server error.
     request:
-      url: "{{baseUrl}}/api/v1/admin/reviews/:id/restore"
+      url: "{{baseUrl}}/api/v1/admin/reviews/:id/hide"
       method: POST
       params:
         - name: id
           value: ""
           type: path
+      body:
+        type: json
+        data: |-
+          {
+            "reason": "Contains personal information"
+          }
     response:
       status: 500
       statusText: Internal Server Error
@@ -146,7 +215,7 @@ examples:
           {
             "type": "",
             "title": "",
-            "status": 0,
+            "status": 500,
             "detail": "",
             "instance": "",
             "traceId": "",

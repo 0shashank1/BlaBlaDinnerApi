@@ -1,10 +1,10 @@
-# Admin endpoints (designed)
+# Admin endpoints
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These endpoints come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9). No controller, Contracts DTO, or handler exists; calling these routes against the running API returns `404`. Routes are shown with the design sketch's `/api/v1` prefix.
+> **Status: IMPLEMENTED.** All four moderation routes are live under `/api/v1` via `AdminController`, with Application handlers, validators, Contracts DTOs and domain events. They come from `blabladinner-domain-model.md` §11 and the admin behaviours of `UserAccount` (§6.3) and `Review` (§6.9).
 
-Admin is a role, not a separate bounded context: `Role` includes `GUEST`, `HOST`, `ADMIN` (I-IAM-2 keeps `GUEST` for normal users). Live code has **no role-based authorization**, so these endpoints must not be considered protected until policies exist. The design model places moderation in the **Hardening** phase (§12.2).
+Admin is a role, not a separate bounded context: `Role` includes `GUEST`, `HOST`, `ADMIN` (I-IAM-2 keeps `GUEST` for normal users). The controller requires `[Authorize(Roles = "ADMIN")]` and every handler re-checks the caller's persisted role through `AdminGuard`, so the commands stay protected when invoked outside HTTP. A non-admin token receives **403** (`Admin.Forbidden`).
 
-Error codes come from `Errors.IdentityAndAccess` and `Errors.Review` in `Src/BlaBlaDinner.Domain/Common/Errors/Errors.BoundedContexts.cs`. Validation → **400** with `errors`; conflict → **409** with `errorCodes`; not found → **404**; unexpected → **500**.
+Error codes come from `Errors.Admin`, `Errors.IdentityAndAccess` and `Errors.Review` in `Src/BlaBlaDinner.Domain/Common/Errors/Errors.BoundedContexts.cs`. Validation → **400** with `errors`; conflict → **409** with `errorCodes`; not found → **404**; forbidden → **403**; unexpected → **500**.
 
 <a id="post-apiv1adminusersidsuspend"></a>
 
@@ -37,14 +37,18 @@ Error codes come from `Errors.IdentityAndAccess` and `Errors.Review` in `Src/Bla
 
 | Condition | Code | Status | Location |
 |---|---|---|---|
-| Unknown user | — | 404 | ProblemDetails with `title` |
-| Already suspended | no dedicated code in `Errors.IdentityAndAccess` | 409 (or idempotent 200) | See note |
-| Caller is not admin | no code; authorization policy | 403 | Middleware/policy |
+| Unknown user | `IAM.UserNotFound` | 404 | ProblemDetails with `title` |
+| Already suspended | — (idempotent) | 200 | Unchanged status, no new event |
+| Caller is not admin | `Admin.Forbidden` | 403 | `errorCodes` / ProblemDetails |
+| Caller suspends self | `Admin.CannotSuspendSelf` | 409 | `errorCodes` |
+| Missing or overlong reason | `Admin.Required` / validation | 400 | `errors` |
 | Unhandled exception | — | 500 | ProblemDetails from `/error` |
 
 ### Notes
 
 - I-IAM-3: a suspended account cannot authenticate or start sessions. An in-flight login returns `IAM.Suspended` (409) — see [Authentication](./Authentication.md#post-authlogin).
+- `Suspend` revokes every active session inside the `UserAccount` aggregate, so already-issued access and refresh tokens stop working immediately.
+- Optimistic concurrency uses the account version; a concurrent moderation change returns **409**.
 
 <a id="post-apiv1adminusersidreinstate"></a>
 
@@ -65,9 +69,13 @@ Reinstates a suspended account, raising `UserReinstated`. Role: `admin`. No body
 
 | Condition | Code | Status | Location |
 |---|---|---|---|
-| Unknown user | — | 404 | ProblemDetails with `title` |
-| Account already active | no dedicated code | 409 (or idempotent 200) | See note |
-| Caller is not admin | authorization policy | 403 | Middleware/policy |
+| Unknown user | `IAM.UserNotFound` | 404 | ProblemDetails with `title` |
+| Account already active | — (idempotent) | 200 | Unchanged status, no new event |
+| Caller is not admin | `Admin.Forbidden` | 403 | `errorCodes` / ProblemDetails |
+
+### Notes
+
+- `Reinstate` clears failed-login security state so the account can sign in again. It does not restore revoked sessions; the user must log in to start a new one.
 
 <a id="post-apiv1adminreviewshide"></a>
 
@@ -100,15 +108,17 @@ Hides a review, raising `ReviewHidden`. Role: `admin`.
 
 | Condition | Code | Status | Location |
 |---|---|---|---|
-| Unknown review | — | 404 | ProblemDetails with `title` |
-| Already hidden | no dedicated code in `Errors.Review` | 409 (or idempotent 200) | See note |
-| Caller is not admin | authorization policy | 403 | Middleware/policy |
+| Unknown review | `Review.NotFound` | 404 | ProblemDetails with `title` |
+| Already hidden | — (idempotent) | 200 | Unchanged status, no projection |
+| Caller is not admin | `Admin.Forbidden` | 403 | `errorCodes` / ProblemDetails |
+| Missing or overlong reason | `Admin.Required` / validation | 400 | `errors` |
 | Unhandled exception | — | 500 | ProblemDetails from `/error` |
 
 ### Notes
 
-- I-REV-9: hidden reviews are excluded from ratings. The `RatingSummary` subtracts the score via `reviews.rating-summary-updated.v1`; clients should expect the summary to lag briefly.
-- Hidden reviews cannot be edited (`Review.NotEditable`, 409) but can be restored by an admin.
+- I-REV-9: hidden reviews are excluded from ratings. The `RatingSummary` subtracts the score in the same unit of work using an idempotent per-version key, so the next read of `GET /ratings/...` already reflects the change.
+- The reason is trimmed and carried on `ReviewHidden` for the future outbox/audit pipeline.
+- Hidden reviews cannot be edited (`Review.NotEditable`, 409) and are excluded from `GET /reviews` unless an admin requests `status=HIDDEN`. They can be restored by an admin.
 
 <a id="post-apiv1adminreviewsrestore"></a>
 
@@ -129,12 +139,13 @@ Restores a hidden review, raising `ReviewRestored`. Role: `admin`. No body.
 
 | Condition | Code | Status | Location |
 |---|---|---|---|
-| Unknown review | — | 404 | ProblemDetails with `title` |
-| Review already published | no dedicated code | 409 (or idempotent 200) | See note |
-| Caller is not admin | authorization policy | 403 | Middleware/policy |
+| Unknown review | `Review.NotFound` | 404 | ProblemDetails with `title` |
+| Review already published | — (idempotent) | 200 | Unchanged status, no projection |
+| Caller is not admin | `Admin.Forbidden` | 403 | `errorCodes` / ProblemDetails |
 | Unhandled exception | — | 500 | ProblemDetails from `/error` |
 
 ### Notes
 
-- The design model does not define dedicated error codes for already-applied admin transitions. Since `UserAccount.Suspend`, `Reinstate`, and `Review.Hide`/`Restore` are naturally idempotent, 200 with unchanged state is the simplest mapping; add explicit codes if strict transition guards are desired.
+- `Restore` adds the score back to the derived `RatingSummary` in the same unit of work. If the derived row is missing, it is seeded from the restored review.
+- All four transitions are naturally idempotent: a repeat call returns 200 with unchanged state and does not create a second domain event.
 - See [Reviews & ratings](./ReviewsAndRatings.md#post-apiv1reviewsidreport) for the user-side report flow that feeds moderation.

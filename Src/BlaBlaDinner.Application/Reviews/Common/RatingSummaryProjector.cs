@@ -80,4 +80,40 @@ internal static class RatingSummaryProjector
         await repository.AddAsync(created.Value, cancellationToken);
         return Result.Success;
     }
+
+    /// <summary>
+    /// I-REV-9: a hidden review no longer contributes to the derived summary. If the derived row
+    /// is missing there is nothing to subtract, so this is a safe no-op.
+    /// </summary>
+    public static async Task<ErrorOr<Success>> ApplyHideAsync(
+        IRatingSummaryRepository repository,
+        Review review,
+        DateTime utcNow,
+        CancellationToken cancellationToken)
+    {
+        var summary = await repository.FindBySubjectAsync(review.Subject, cancellationToken);
+        if (summary is null) return Result.Success;
+
+        return await ApplyAsync(
+            repository,
+            review.Subject,
+            current => current.Remove(
+                review.Id.Value, review.Version, review.Rating.Overall.Value, utcNow),
+            utcNow,
+            cancellationToken);
+    }
+
+    /// <summary>I-REV-9: restoring a review adds its score back, seeding the row if needed.</summary>
+    public static Task<ErrorOr<Success>> ApplyRestoreAsync(
+        IRatingSummaryRepository repository,
+        Review review,
+        DateTime utcNow,
+        CancellationToken cancellationToken) =>
+        ApplyAsync(
+            repository,
+            review.Subject,
+            current => current.Add(
+                review.Id.Value, review.Version, review.Rating.Overall.Value, utcNow),
+            utcNow,
+            cancellationToken);
 }

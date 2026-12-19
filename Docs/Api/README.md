@@ -18,11 +18,11 @@ Do not call a **Designed** endpoint expecting it to work. A designed route retur
 | [Menus](./Menus.md) | **Live** `POST /api/v1/hosts/{hostId}/menus`; **designed** menu CRUD/lifecycle endpoints |
 | [Identity & access](./IdentityAndAccess.md) | **Live** refresh/logout and host-role grant |
 | [Profiles](./Profiles.md) | **Live** guest/host profile read/write and public host profile |
-| [Dinners](./Dinners.md) | **Designed** dinner authoring and lifecycle |
-| [Discovery](./Discovery.md) | **Designed** search and dinner detail read models |
-| [Booking & billing](./Bookings.md) | **Designed** quotes, requests, queries, host decisions |
-| [Reviews & ratings](./ReviewsAndRatings.md) | **Designed** review opportunities, reviews, replies, ratings |
-| [Admin](./Admin.md) | **Designed** moderation endpoints |
+| [Dinners](./Dinners.md) | **Live (MVP-1 + MVP-3)** draft/venue/schedule/capacity/policies/publish/complete and host queries; close/reopen/cancel remain designed |
+| [Discovery](./Discovery.md) | **Live (MVP-2)** public search and dinner detail |
+| [Booking & billing](./Bookings.md) | **Live (MVP-2 + MVP-3)** quotes, booking, cancellation, host decisions |
+| [Reviews & ratings](./ReviewsAndRatings.md) | **Live (MVP-3)** review opportunities, reviews, replies, reports, ratings |
+| [Admin](./Admin.md) | **Live** admin-only user suspension/reinstatement and review hide/restore |
 | [Error handling](./ErrorHandling.md) | `BlaBlaDinnerProblemDetailsFactory`, status mapping, `errors` vs `errorCodes`, `/error` |
 | [OpenAPI (YAML)](./openapi.yaml) | Complete machine-readable OpenAPI 3.0.3 spec for live + designed endpoints |
 
@@ -49,8 +49,9 @@ Launch profiles (`Src/BlaBlaDinner.Api/Properties/launchSettings.json`):
 - `ApiController` carries `[Authorize]`. A live business endpoint needs `Authorization: Bearer <token>` unless it opts out with `[AllowAnonymous]`.
 - `/api/v1/auth/register`, `/api/v1/auth/login`, and `GET /api/v1/hosts/{hostId}` opt out; refresh, logout, profile writes, `/me` reads, and menu creation require a bearer token. `/error` is internal and unversioned.
 - Profile routes enforce roles with `[Authorize(Roles = "GUEST")]` / `[Authorize(Roles = "HOST")]`; the profile id always comes from the token's `sub` claim. The public host profile route is anonymous.
-- Other live business endpoints (menu creation) still have **no role- or policy-based authorization** and do not check route `hostId` against the token's `sub` claim (see [Menus](./Menus.md#post-hostshostidmenus)).
-- Remaining designed endpoints specify roles (`guest`, `host`, `admin`, `user`, `public`) per the domain model; those checks do not exist yet.
+- Dinner authoring, host decisions and dinner completion require `[Authorize(Roles = "HOST")]` and validate dinner ownership from the token's `sub` claim.
+- Admin moderation routes require `[Authorize(Roles = "ADMIN")]`; each handler also re-checks the caller's persisted role, so non-admin callers receive **403 `Admin.Forbidden`**.
+- Menu creation validates the owner against the token's `sub` claim; the compatibility route's `hostId` must match it.
 - JWTs are HS256 with `sub`, `email`, `jti`, and role claims. Issuer, audience, secret, and expiry come from `JwtSettings`.
 
 ## Conventions

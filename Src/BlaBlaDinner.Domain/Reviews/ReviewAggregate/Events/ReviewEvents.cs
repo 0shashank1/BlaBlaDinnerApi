@@ -73,28 +73,36 @@ public sealed record ReviewReported : DomainEvent
 
 public sealed record ReviewHidden : DomainEvent
 {
-    public ReviewHidden(Guid reviewId, Guid moderatorId, int score, DateTime occurredAtUtc)
+    public ReviewHidden(
+        Guid reviewId, Guid moderatorId, int score, DateTime occurredAtUtc, string? reason = null)
     {
         AggregateId = reviewId;
         ModeratorId = moderatorId;
         Score = score;
+        Reason = reason;
         OccurredAtUtc = occurredAtUtc;
     }
 
     public Guid ModeratorId { get; init; }
     public int Score { get; init; }
+
+    /// <summary>Moderator explanation, carried on the event for the future outbox/audit pipeline.</summary>
+    public string? Reason { get; init; }
 }
 
 public sealed record ReviewRestored : DomainEvent
 {
-    public ReviewRestored(Guid reviewId, Guid moderatorId, int score, DateTime occurredAtUtc)
+    public ReviewRestored(
+        Guid reviewId, Guid moderatorId, int score, DateTime occurredAtUtc, string? reason = null)
     {
         AggregateId = reviewId;
         ModeratorId = moderatorId;
         Score = score;
+        Reason = reason;
         OccurredAtUtc = occurredAtUtc;
     }
 
     public Guid ModeratorId { get; init; }
     public int Score { get; init; }
+    public string? Reason { get; init; }
 }
