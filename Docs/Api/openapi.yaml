@@ -7,7 +7,7 @@ info:
 
     ## Implementation status
     - **Live**: implemented by controllers in `Src/BlaBlaDinner.Api/Controllers/`.
-    - **Designed**: specified by the domain model but not implemented. Paths marked with `x-implementation-status: designed` return `404` on the running API today. They are included so the contract is complete and ready to implement.
+    - **Designed**: specified by the domain model but not implemented. The only designed operations are close/reopen/cancel dinner; they return `404` on the running API today. They are included so the contract is complete and ready to implement.
 
     ## Source of truth
     - Live routes: `Src/BlaBlaDinner.Api/Controllers/`
@@ -16,7 +16,7 @@ info:
 
     ## Notes
     - All routes use URL-segment API versioning at `/api/v1` (version `1.0`). Unversioned paths return `404`. Responses carry `api-supported-versions: 1.0`.
-    - Live create endpoints return **200 OK** (not 201) and no `Location` header.
+    - Live write endpoints return **200 OK** (not 201) and no `Location` header.
     - Domain validation failures are returned as **400** validation problem details with an `errors` dictionary. Non-validation domain failures are returned with the status mapped by `ErrorType` and an `errorCodes` array.
     - The design sketch's `422`/`423`/top-level `code` error shape does not match the running factory.
 servers:
@@ -30,17 +30,17 @@ tags:
   - name: Identity & Access
     description: Session and role operations (live).
   - name: Menus
-    description: Menu authoring (create is live; the rest designed).
+    description: Menu authoring, CRUD, and lifecycle (live).
   - name: Profiles
     description: Guest/host profile operations (live).
   - name: Dinners
-    description: Dinner authoring and lifecycle (designed).
+    description: Dinner authoring and lifecycle (draft/configure/publish/complete and host queries live; close/reopen/cancel designed).
   - name: Discovery
-    description: Public dinner search and details (designed).
+    description: Public dinner search and details (live).
   - name: Booking & Billing
-    description: Quotes, bookings, and host decisions (designed).
+    description: Quotes, bookings, and host decisions (live).
   - name: Reviews & Ratings
-    description: Review opportunities, reviews, and ratings (designed).
+    description: Review opportunities, reviews, and ratings (live).
   - name: Admin
     description: Admin-only moderation operations (live).
   - name: Errors
@@ -181,9 +181,10 @@ paths:
       tags: [Menus]
       summary: Create a menu for a host
       description: |
-        Live endpoint. Creates a draft menu with sections and items.
-        The handler sets `Cuisine="UNKNOWN"`, `Status="DRAFT"`, section `courseType=Other`, and item dietary tags/allergens/spice to empty/None.
-        Authorization: any valid bearer token is accepted; **the caller is not checked against `hostId`** (current implementation limitation).
+        Live compatibility endpoint. Creates a draft menu with sections and items.
+        Requires a HOST bearer token. The `hostId` path parameter must match the token's `sub`;
+        a mismatch returns 409 `Menu.NotOwner`. Omitted cuisine, course type, dietary tags,
+        allergens, and spice level default to UNKNOWN, OTHER, empty, empty, and NONE respectively.
       operationId: createMenu
       x-implementation-status: live
       parameters:
@@ -195,14 +196,19 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateMenuRequest'
             example:
-              name: Sunday lunch
+              title: Sunday lunch
               description: Home-cooked seasonal dishes
+              cuisine: HYDERABADI
               sections:
                 - name: Mains
+                  courseType: MAIN
                   description: Served family style
                   items:
                     - name: Pasta
                       description: Tomato and basil
+                      dietaryTags: [VEGETARIAN]
+                      allergens: [GLUTEN]
+                      spiceLevel: MILD
       responses:
         '200':
           description: Menu created. (Returns 200, not 201.)
@@ -218,18 +224,28 @@ paths:
                 $ref: '#/components/schemas/ValidationProblemDetails'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409':
-          description: Domain conflict (duplicate section/item name).
+          description: Domain conflict (host mismatch or duplicate section/item name).
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
-              example:
-                type: https://tools.ietf.org/html/rfc9110#section-15.5.10
-                title: Section names must be unique within a menu.
-                status: 409
-                traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
-                errorCodes: [Menu.DuplicateSection]
+              examples:
+                notOwner:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                    title: Only the owning host may modify this menu.
+                    status: 409
+                    traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                    errorCodes: [Menu.NotOwner]
+                duplicateSection:
+                  value:
+                    type: https://tools.ietf.org/html/rfc9110#section-15.5.10
+                    title: Section names must be unique within a menu.
+                    status: 409
+                    traceId: 00-9c1f0000000000000000000000000000-0000000000000001-01
+                    errorCodes: [Menu.DuplicateSection]
         '500':
           $ref: '#/components/responses/InternalServerError'
   /error:
@@ -269,7 +285,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RefreshSessionRequest'
+              $ref: '#/components/schemas/RefreshTokenRequest'
       responses:
         '200':
           description: New token pair issued.
@@ -296,14 +312,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RevokeSessionRequest'
+              $ref: '#/components/schemas/LogoutRequest'
       responses:
         '200':
           description: Revocation result.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RevokeSessionResponse'
+                $ref: '#/components/schemas/LogoutResponse'
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -433,17 +449,31 @@ paths:
   /api/v1/menus:
     post:
       tags: [Menus]
-      summary: Create menu (designed canonical form)
+      summary: Create menu (canonical)
       operationId: createMenuV1
-      x-implementation-status: designed
+      x-implementation-status: live
       x-design-use-case: CreateMenu
-      description: Designed endpoint. Canonical menu creation where host comes from token and cuisine/course/dietary fields are caller-controlled.
+      description: Live endpoint. Canonical menu creation for a HOST; the host id comes from the bearer token, while title, cuisine, course types, dietary tags, allergens, and spice levels are caller-controlled.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMenuRequestV1'
+            example:
+              title: Sunday lunch
+              description: Home-cooked seasonal dishes
+              cuisine: HYDERABADI
+              sections:
+                - name: Mains
+                  courseType: MAIN
+                  description: Served family style
+                  items:
+                    - name: Pasta
+                      description: Tomato and basil
+                      dietaryTags: [VEGETARIAN]
+                      allergens: [GLUTEN]
+                      spiceLevel: MILD
       responses:
         '200':
           description: Menu created.
@@ -453,16 +483,15 @@ paths:
                 $ref: '#/components/schemas/MenuResponseV1'
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
     get:
       tags: [Menus]
-      summary: List my menus (designed)
+      summary: List my menus
       operationId: listMyMenus
-      x-implementation-status: designed
-      parameters:
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      x-implementation-status: live
+      description: Live endpoint. Returns a bare array of menus owned by the authenticated HOST. No pagination parameters.
       responses:
         '200':
           description: Menus owned by caller.
@@ -471,13 +500,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/MenuListResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}:
     get:
       tags: [Menus]
-      summary: Get menu (designed)
+      summary: Get menu
       operationId: getMenu
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
       responses:
@@ -488,15 +518,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/MenuResponseV1'
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/sections:
     post:
       tags: [Menus]
-      summary: Add menu section (designed)
+      summary: Add menu section
       operationId: addMenuSection
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
       requestBody:
@@ -514,15 +545,16 @@ paths:
                 $ref: '#/components/schemas/MenuResponseV1'
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/sections/{sectionId}:
     put:
       tags: [Menus]
-      summary: Update menu section (designed)
+      summary: Update menu section
       operationId: updateMenuSection
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
         - $ref: '#/components/parameters/SectionId'
@@ -536,29 +568,31 @@ paths:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
     delete:
       tags: [Menus]
-      summary: Remove menu section (designed)
+      summary: Remove menu section
       operationId: removeMenuSection
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
         - $ref: '#/components/parameters/SectionId'
       responses:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/sections/{sectionId}/items:
     post:
       tags: [Menus]
-      summary: Add menu item (designed)
+      summary: Add menu item
       operationId: addMenuItem
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
         - $ref: '#/components/parameters/SectionId'
@@ -572,15 +606,16 @@ paths:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/sections/{sectionId}/items/{itemId}:
     put:
       tags: [Menus]
-      summary: Update menu item (designed)
+      summary: Update menu item
       operationId: updateMenuItem
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
         - $ref: '#/components/parameters/SectionId'
@@ -595,14 +630,15 @@ paths:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
     delete:
       tags: [Menus]
-      summary: Remove menu item (designed)
+      summary: Remove menu item
       operationId: removeMenuItem
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
         - $ref: '#/components/parameters/SectionId'
@@ -610,15 +646,16 @@ paths:
       responses:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/reorder:
     post:
       tags: [Menus]
-      summary: Reorder menu sections/items (designed)
+      summary: Reorder menu sections/items
       operationId: reorderMenu
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
       requestBody:
@@ -631,56 +668,55 @@ paths:
         '200': { description: Updated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/activate:
     post:
       tags: [Menus]
-      summary: Activate menu (designed)
+      summary: Activate menu
       operationId: activateMenu
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
       responses:
         '200': { description: Activated menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/archive:
     post:
       tags: [Menus]
-      summary: Archive menu (designed)
+      summary: Archive menu
       operationId: archiveMenu
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/MenuId'
       responses:
         '200': { description: Archived menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/menus/{menuId}/clone:
     post:
       tags: [Menus]
-      summary: Clone menu (designed)
+      summary: Clone menu
       operationId: cloneMenu
-      x-implementation-status: designed
+      x-implementation-status: live
+      description: Live endpoint. Clones the menu into a new DRAFT with fresh ids, clonedFrom set to the source id, and version reset to 1. No request body.
       parameters:
         - $ref: '#/components/parameters/MenuId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CloneMenuRequest'
       responses:
         '200': { description: Cloned menu., content: { application/json: { schema: { $ref: '#/components/schemas/MenuResponseV1' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -688,9 +724,9 @@ paths:
   /api/v1/dinners:
     post:
       tags: [Dinners]
-      summary: Draft dinner (designed)
+      summary: Draft dinner
       operationId: draftDinner
-      x-implementation-status: designed
+      x-implementation-status: live
       x-design-use-case: DraftDinner
       requestBody:
         required: true
@@ -699,6 +735,9 @@ paths:
             schema:
               $ref: '#/components/schemas/DraftDinnerRequest'
       responses:
+        '409': { $ref: '#/components/responses/Conflict' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Dinner drafted., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -706,9 +745,9 @@ paths:
   /api/v1/dinners/{id}/venue:
     put:
       tags: [Dinners]
-      summary: Set dinner venue (designed)
+      summary: Set dinner venue
       operationId: setDinnerVenue
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       requestBody:
         required: true
@@ -717,6 +756,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SetDinnerVenueRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Venue updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -725,9 +766,9 @@ paths:
   /api/v1/dinners/{id}/schedule:
     put:
       tags: [Dinners]
-      summary: Set dinner schedule (designed)
+      summary: Set dinner schedule
       operationId: setDinnerSchedule
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       requestBody:
         required: true
@@ -736,6 +777,8 @@ paths:
             schema:
               $ref: '#/components/schemas/DinnerScheduleRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Schedule updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -744,9 +787,9 @@ paths:
   /api/v1/dinners/{id}/capacity-price:
     put:
       tags: [Dinners]
-      summary: Set dinner capacity and price (designed)
+      summary: Set dinner capacity and price
       operationId: setDinnerCapacityAndPrice
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       requestBody:
         required: true
@@ -755,6 +798,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SetDinnerCapacityPriceRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Capacity/price updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -763,9 +808,9 @@ paths:
   /api/v1/dinners/{id}/policies:
     put:
       tags: [Dinners]
-      summary: Set dinner policies (designed)
+      summary: Set dinner policies
       operationId: setDinnerPolicies
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       requestBody:
         required: true
@@ -774,6 +819,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SetDinnerPoliciesRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Policies updated., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -782,11 +829,13 @@ paths:
   /api/v1/dinners/{id}/publish:
     post:
       tags: [Dinners]
-      summary: Publish dinner (designed)
+      summary: Publish dinner
       operationId: publishDinner
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Dinner published., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -837,11 +886,13 @@ paths:
   /api/v1/dinners/{id}/complete:
     post:
       tags: [Dinners]
-      summary: Complete dinner (designed)
+      summary: Complete dinner
       operationId: completeDinner
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Dinner completed., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -849,32 +900,24 @@ paths:
   /api/v1/host/dinners:
     get:
       tags: [Dinners]
-      summary: List my dinners (designed)
+      summary: List my dinners
       operationId: listHostDinners
-      x-implementation-status: designed
-      parameters:
-        - name: status
-          in: query
-          schema: { $ref: '#/components/schemas/DinnerStatus' }
-        - $ref: '#/components/parameters/FromDate'
-        - $ref: '#/components/parameters/ToDate'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      x-implementation-status: live
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Host dinners., content: { application/json: { schema: { $ref: '#/components/schemas/DinnerListResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/dinners/{id}/bookings:
     get:
       tags: [Dinners]
-      summary: List bookings for a dinner (designed)
+      summary: List bookings for a dinner
       operationId: listDinnerBookings
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/DinnerId'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Dinner bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingListResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -883,21 +926,22 @@ paths:
   /api/v1/discovery/dinners:
     get:
       tags: [Discovery]
-      summary: Search published dinners (designed)
+      summary: Search published dinners
       operationId: searchDinners
-      x-implementation-status: designed
+      x-implementation-status: live
       security: []
       parameters:
-        - { name: lat, in: query, required: true, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
-        - { name: lng, in: query, required: true, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
-        - { name: radiusKm, in: query, required: true, schema: { type: number, format: double, minimum: 0 } }
-        - { name: from, in: query, schema: { type: string, format: date-time } }
-        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: lat, in: query, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+        - { name: radiusKm, in: query, schema: { type: number, format: double, exclusiveMinimum: true, maximum: 200, default: 25, description: Applied only when lat and lng are supplied. } }
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
         - { name: slots, in: query, schema: { type: integer, minimum: 1 } }
         - { name: maxPrice, in: query, schema: { type: integer, minimum: 0, description: Minor units. } }
-        - { name: dietary, in: query, schema: { type: string, description: Comma-separated dietary tags. } }
-        - { name: minRating, in: query, schema: { type: number, format: double, minimum: 1, maximum: 5 } }
-        - { name: sort, in: query, schema: { type: string, enum: [distance, startAt], default: distance } }
+        - { name: dietary, in: query, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { name: cuisine, in: query, schema: { type: array, items: { type: string } }, style: form, explode: true }
+        - { name: bookingMode, in: query, schema: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] } }
+        - { name: sort, in: query, schema: { type: string, enum: [soonest, nearest, price], default: soonest } }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -907,9 +951,9 @@ paths:
   /api/v1/dinners/{id}:
     get:
       tags: [Discovery]
-      summary: Get dinner details (designed)
+      summary: Get dinner details
       operationId: getDinnerDetails
-      x-implementation-status: designed
+      x-implementation-status: live
       security: []
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       responses:
@@ -919,9 +963,10 @@ paths:
   /api/v1/dinners/{id}/quotes:
     post:
       tags: [Booking & Billing]
-      summary: Get booking quote (designed)
+      summary: Get booking quote
       operationId: getBookingQuote
-      x-implementation-status: designed
+      security: []
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/DinnerId' }]
       requestBody:
         required: true
@@ -938,9 +983,9 @@ paths:
   /api/v1/bookings:
     post:
       tags: [Booking & Billing]
-      summary: Request booking (designed)
+      summary: Request booking
       operationId: requestBooking
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -959,27 +1004,19 @@ paths:
   /api/v1/me/bookings:
     get:
       tags: [Booking & Billing]
-      summary: List my bookings (designed)
+      summary: List my bookings
       operationId: listMyBookings
-      x-implementation-status: designed
-      parameters:
-        - name: status
-          in: query
-          schema: { $ref: '#/components/schemas/BookingStatus' }
-        - $ref: '#/components/parameters/FromDate'
-        - $ref: '#/components/parameters/ToDate'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Cursor'
+      x-implementation-status: live
       responses:
-        '200': { description: My bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingListResponse' } } } }
+        '200': { description: My bookings., content: { application/json: { schema: { $ref: '#/components/schemas/BookingSummaryListResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/bookings/{id}:
     get:
       tags: [Booking & Billing]
-      summary: Get booking (designed)
+      summary: Get booking
       operationId: getBooking
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       responses:
         '200': { description: Booking detail., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
@@ -990,9 +1027,9 @@ paths:
   /api/v1/bookings/{id}/cancel:
     post:
       tags: [Booking & Billing]
-      summary: Cancel booking as guest (designed)
+      summary: Cancel booking as guest
       operationId: cancelBookingByGuest
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       requestBody:
         required: false
@@ -1001,6 +1038,7 @@ paths:
             schema:
               $ref: '#/components/schemas/CancelBookingRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
         '200': { description: Booking cancelled., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1008,17 +1046,19 @@ paths:
   /api/v1/bookings/{id}/approve:
     post:
       tags: [Booking & Billing]
-      summary: Approve booking (designed)
+      summary: Approve booking
       operationId: approveBooking
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BookingDecisionRequest'
+              $ref: '#/components/schemas/HostDecisionRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Booking approved., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1026,17 +1066,19 @@ paths:
   /api/v1/bookings/{id}/reject:
     post:
       tags: [Booking & Billing]
-      summary: Reject booking (designed)
+      summary: Reject booking
       operationId: rejectBooking
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BookingDecisionRequest'
+              $ref: '#/components/schemas/HostDecisionRequest'
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Booking rejected., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1044,11 +1086,13 @@ paths:
   /api/v1/bookings/{id}/no-show:
     post:
       tags: [Booking & Billing]
-      summary: Record no-show (designed)
+      summary: Record no-show
       operationId: recordNoShow
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/BookingId' }]
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: No-show recorded., content: { application/json: { schema: { $ref: '#/components/schemas/BookingResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1056,9 +1100,9 @@ paths:
   /api/v1/me/review-opportunities:
     get:
       tags: [Reviews & Ratings]
-      summary: List my review opportunities (designed)
+      summary: List my review opportunities
       operationId: listMyReviewOpportunities
-      x-implementation-status: designed
+      x-implementation-status: live
       responses:
         '200': { description: Review opportunities., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewOpportunityListResponse' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1066,11 +1110,11 @@ paths:
   /api/v1/reviews:
     get:
       tags: [Reviews & Ratings]
-      summary: List reviews for a subject (designed)
+      summary: List reviews for a subject
       operationId: listReviews
-      x-implementation-status: designed
+      x-implementation-status: live
       security: []
-      description: "Design sketch: GET /api/v1/reviews?subjectType=&subjectId=."
+      description: Live endpoint. Anonymous reads of PUBLISHED reviews; HIDDEN requires an ADMIN bearer token.
       parameters:
         - $ref: '#/components/parameters/SubjectTypeQuery'
         - $ref: '#/components/parameters/SubjectIdQuery'
@@ -1078,14 +1122,15 @@ paths:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
+        '403': { $ref: '#/components/responses/Forbidden' }
         '200': { description: Reviews., content: { application/json: { schema: { $ref: '#/components/schemas/ReviewListResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '500': { $ref: '#/components/responses/InternalServerError' }
     post:
       tags: [Reviews & Ratings]
-      summary: Submit review (designed)
+      summary: Submit review
       operationId: submitReview
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1104,9 +1149,9 @@ paths:
   /api/v1/reviews/{id}:
     put:
       tags: [Reviews & Ratings]
-      summary: Edit review (designed)
+      summary: Edit review
       operationId: editReview
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
       requestBody:
         required: true
@@ -1124,9 +1169,9 @@ paths:
   /api/v1/reviews/{id}/reply:
     post:
       tags: [Reviews & Ratings]
-      summary: Reply to review (designed)
+      summary: Reply to review
       operationId: replyToReview
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
       requestBody:
         required: true
@@ -1144,9 +1189,9 @@ paths:
   /api/v1/reviews/{id}/report:
     post:
       tags: [Reviews & Ratings]
-      summary: Report review (designed)
+      summary: Report review
       operationId: reportReview
-      x-implementation-status: designed
+      x-implementation-status: live
       parameters: [{ $ref: '#/components/parameters/ReviewId' }]
       requestBody:
         required: true
@@ -1163,9 +1208,9 @@ paths:
   /api/v1/ratings/{subjectType}/{subjectId}:
     get:
       tags: [Reviews & Ratings]
-      summary: Get rating summary (designed)
+      summary: Get rating summary
       operationId: getRatingSummary
-      x-implementation-status: designed
+      x-implementation-status: live
       security: []
       parameters:
         - $ref: '#/components/parameters/SubjectType'
@@ -1188,7 +1233,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminReasonRequest'
+              $ref: '#/components/schemas/SuspendUserRequest'
       responses:
         '200': { description: User suspended (idempotent)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserStatusResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -1217,14 +1262,14 @@ paths:
       summary: Grant admin role
       operationId: grantAdminRole
       x-implementation-status: live
-      description: Requires an ADMIN bearer token. Idempotent; audited with AdminRoleGranted. The first admin must use tools/BootstrapAdmin instead.
+      description: Requires an ADMIN bearer token. Idempotent; audited with AdminRoleGranted. The first admin must use ./scripts/bootstrap-admin.sh <user-guid> instead.
       parameters: [{ $ref: '#/components/parameters/UserId' }]
       requestBody:
         required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminGrantRoleRequest'
+              $ref: '#/components/schemas/GrantAdminRoleRequest'
       responses:
         '200': { description: Granted (or already granted)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserRolesResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -1288,7 +1333,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AdminReasonRequest'
+              $ref: '#/components/schemas/HideReviewRequest'
       responses:
         '200': { description: Review hidden (idempotent)., content: { application/json: { schema: { $ref: '#/components/schemas/AdminReviewStatusResponse' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
@@ -1323,7 +1368,7 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-      description: Host id (GUID). Live menu-create endpoint does not verify it matches the token.
+      description: Host id (GUID). On the compatibility menu-create route it must match the authenticated host from the token; on the public host-profile route it identifies the host to fetch.
     MenuId:
       name: menuId
       in: path
@@ -1400,7 +1445,7 @@ components:
       in: header
       required: false
       schema: { type: string }
-      description: Required by the domain model for mutating designed endpoints; ignored by live endpoints.
+      description: Optional client-supplied idempotency key. Currently accepted but ignored by live endpoints; domain operations enforce their own idempotency rules.
   responses:
     ValidationError:
       description: Validation failure.
@@ -1494,202 +1539,162 @@ components:
         refreshToken: { type: string, description: Opaque signed refresh token; only its hash is stored. }
         expiresAt: { type: string, format: date-time, description: Access-token expiry. }
         refreshTokenExpiresAt: { type: string, format: date-time, description: Refresh-token/session expiry. }
-    RefreshSessionRequest:
+    RefreshTokenRequest:
       type: object
       required: [refreshToken]
       properties:
         refreshToken: { type: string }
-    RevokeSessionRequest:
+    LogoutRequest:
       type: object
       properties:
         refreshToken: { type: string, description: Refresh token of session to revoke (alternative to using token jti). }
         all: { type: boolean, description: Revoke all sessions when true (optional extension). }
-    RevokeSessionResponse:
+    LogoutResponse:
       type: object
       required: [revoked]
       properties:
         revoked: { type: boolean }
-    CreateMenuRequest:
-      type: object
-      description: Live request shape for POST /api/v1/hosts/{hostId}/menus.
-      required: [name, description, sections]
-      properties:
-        name: { type: string, minLength: 3, maxLength: 80 }
-        description: { type: string }
-        sections:
-          type: array
-          minItems: 1
-          maxItems: 10
-          items: { $ref: '#/components/schemas/MenuSectionRequest' }
-    MenuSectionRequest:
-      type: object
-      required: [name, description, items]
-      properties:
-        name: { type: string }
-        description: { type: string }
-        items:
-          type: array
-          maxItems: 20
-          items: { $ref: '#/components/schemas/MenuItemRequest' }
-    MenuItemRequest:
-      type: object
-      required: [name, description]
-      properties:
-        name: { type: string }
-        description: { type: string }
-    MenuResponse:
-      type: object
-      description: Live response shape. `items` contains sections (legacy name). Cuisine is always UNKNOWN and status DRAFT for the live create endpoint.
-      required: [id, name, description, cuisine, status, items, hostId, createdDateTime, updatedDateTime]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        description: { type: string }
-        cuisine: { type: string, example: UNKNOWN }
-        status: { type: string, example: DRAFT }
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/MenuSectionResponse' }
-        hostId: { type: string }
-        createdDateTime: { type: string, format: date-time }
-        updatedDateTime: { type: string, format: date-time }
-    MenuSectionResponse:
-      type: object
-      required: [id, name, description, items]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        description: { type: string }
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/MenuItemResponse' }
-    MenuItemResponse:
-      type: object
-      required: [id, name, description]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        description: { type: string }
     CreateMenuRequestV1:
       type: object
-      description: Designed canonical create-menu request.
+      description: Menu create request used by both canonical and compatibility create routes.
       required: [title, sections]
       properties:
-        title: { type: string, minLength: 3, maxLength: 80 }
-        description: { type: string }
-        cuisine: { type: string }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, nullable: true }
+        cuisine: { type: string, nullable: true, description: Defaults to UNKNOWN when omitted. }
         sections:
           type: array
-          minItems: 1
-          maxItems: 10
-          items: { $ref: '#/components/schemas/MenuSectionV1' }
-    MenuSectionV1:
-      type: object
-      required: [name, courseType, items]
-      properties:
-        name: { type: string }
-        courseType: { $ref: '#/components/schemas/CourseType' }
-        description: { type: string }
-        items:
-          type: array
-          maxItems: 20
-          items: { $ref: '#/components/schemas/MenuItemV1' }
-    MenuItemV1:
+          items: { $ref: '#/components/schemas/CreateMenuSectionRequest' }
+    CreateMenuRequest:
+      $ref: '#/components/schemas/CreateMenuRequestV1'
+    CreateMenuSectionRequest:
       type: object
       required: [name]
       properties:
-        name: { type: string }
-        description: { type: string }
+        name: { type: string, minLength: 1 }
+        courseType:
+          allOf: [{ $ref: '#/components/schemas/CourseType' }]
+          nullable: true
+          description: Defaults to OTHER when omitted.
+        description: { type: string, nullable: true }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CreateMenuItemRequest' }
+    CreateMenuItemRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
         dietaryTags:
           type: array
-          items: { type: string }
+          items: { $ref: '#/components/schemas/DietaryTag' }
         allergens:
           type: array
-          items: { type: string }
-        spiceLevel: { $ref: '#/components/schemas/SpiceLevel' }
+          items: { $ref: '#/components/schemas/Allergen' }
+        spiceLevel:
+          allOf: [{ $ref: '#/components/schemas/SpiceLevel' }]
+          nullable: true
+          description: Defaults to NONE when omitted.
     MenuResponseV1:
       type: object
+      description: Menu read model returned by all live menu endpoints.
+      required: [id, hostId, title, description, cuisine, status, version, sections, createdAtUtc, updatedAtUtc]
       properties:
-        id: { type: string, format: uuid }
-        hostId: { type: string, format: uuid }
+        id: { type: string }
+        hostId: { type: string }
         title: { type: string }
         description: { type: string }
         cuisine: { type: string }
         status: { $ref: '#/components/schemas/MenuStatus' }
         version: { type: integer, minimum: 1 }
+        clonedFrom: { type: string, nullable: true }
         sections:
           type: array
           items: { $ref: '#/components/schemas/MenuSectionResponseV1' }
+        createdAtUtc: { type: string, format: date-time }
+        updatedAtUtc: { type: string, format: date-time }
+    MenuResponse:
+      $ref: '#/components/schemas/MenuResponseV1'
     MenuSectionResponseV1:
       type: object
+      required: [id, name, courseType, displayOrder, items]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: string }
         name: { type: string }
         courseType: { $ref: '#/components/schemas/CourseType' }
-        description: { type: string }
+        description: { type: string, nullable: true }
         displayOrder: { type: integer, minimum: 1 }
         items:
           type: array
           items: { $ref: '#/components/schemas/MenuItemResponseV1' }
     MenuItemResponseV1:
       type: object
+      required: [id, name, description, displayOrder, dietaryTags, allergens, spiceLevel]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: string }
         name: { type: string }
         description: { type: string }
-        dietaryTags: { type: array, items: { type: string } }
-        allergens: { type: array, items: { type: string } }
-        spiceLevel: { $ref: '#/components/schemas/SpiceLevel' }
         displayOrder: { type: integer, minimum: 1 }
-    MenuListResponse:
-      type: object
-      properties:
-        items:
+        dietaryTags:
           type: array
-          items: { $ref: '#/components/schemas/MenuResponseV1' }
-        page: { $ref: '#/components/schemas/Page' }
+          items: { $ref: '#/components/schemas/DietaryTag' }
+        allergens:
+          type: array
+          items: { $ref: '#/components/schemas/Allergen' }
+        spiceLevel: { $ref: '#/components/schemas/SpiceLevel' }
+    MenuListResponse:
+      type: array
+      description: Bare array of menus owned by the authenticated host.
+      items: { $ref: '#/components/schemas/MenuResponseV1' }
     AddMenuSectionRequest:
-      $ref: '#/components/schemas/MenuSectionV1'
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+        courseType:
+          allOf: [{ $ref: '#/components/schemas/CourseType' }]
+          nullable: true
+          description: Defaults to OTHER when omitted.
+        description: { type: string, nullable: true }
     UpdateMenuSectionRequest:
       type: object
+      required: [name]
       properties:
-        name: { type: string }
-        courseType: { $ref: '#/components/schemas/CourseType' }
-        description: { type: string }
-        displayOrder: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
     AddMenuItemRequest:
-      $ref: '#/components/schemas/MenuItemV1'
+      $ref: '#/components/schemas/CreateMenuItemRequest'
     UpdateMenuItemRequest:
-      allOf:
-        - $ref: '#/components/schemas/MenuItemV1'
-        - type: object
-          properties:
-            displayOrder: { type: integer, minimum: 1 }
+      $ref: '#/components/schemas/CreateMenuItemRequest'
     ReorderMenuRequest:
       type: object
+      required: [sectionOrder, itemOrder]
       properties:
-        sections:
+        sectionOrder:
           type: array
+          description: Every section id exactly once, in the desired order.
+          items: { type: string, format: uuid }
+        itemOrder:
+          type: array
+          description: Every item id per section exactly once; display order is renumbered 1..n.
           items:
             type: object
+            required: [sectionId, itemIds]
             properties:
               sectionId: { type: string, format: uuid }
-              displayOrder: { type: integer, minimum: 1 }
-              items:
+              itemIds:
                 type: array
-                items:
-                  type: object
-                  properties:
-                    itemId: { type: string, format: uuid }
-                    displayOrder: { type: integer, minimum: 1 }
-    CloneMenuRequest:
-      type: object
-      required: [title]
-      properties:
-        title: { type: string, minLength: 3, maxLength: 80 }
+                items: { type: string, format: uuid }
     CourseType:
       type: string
       enum: [STARTER, MAIN, DESSERT, BEVERAGE, OTHER]
+    DietaryTag:
+      type: string
+      enum: [VEGETARIAN, VEGAN, NON_VEGETARIAN, HALAL, JAIN, GLUTEN_FREE, DAIRY_FREE, NUT_FREE]
+    Allergen:
+      type: string
+      enum: [GLUTEN, DAIRY, NUTS, PEANUTS, EGGS, SOY, FISH, SHELLFISH, SESAME, MUSTARD]
     SpiceLevel:
       type: string
       enum: [NONE, MILD, MEDIUM, HOT]
@@ -1699,74 +1704,94 @@ components:
     GuestProfileRequest:
       type: object
       properties:
-        displayName: { type: string, minLength: 2, maxLength: 50 }
+        displayName: { type: string, minLength: 1, maxLength: 50 }
         bio: { type: string, maxLength: 1000 }
         dietaryPreferences: { type: array, items: { type: string } }
         allergies: { type: array, items: { type: string } }
-        homeBase: { $ref: '#/components/schemas/HomeBase' }
+        homeBase: { $ref: '#/components/schemas/HomeBaseRequest' }
     GuestProfileResponse:
       allOf:
         - $ref: '#/components/schemas/GuestProfileRequest'
         - type: object
           properties:
             guestId: { type: string, format: uuid }
-            reliabilityStats: { $ref: '#/components/schemas/ReliabilityStats' }
-            rating: { $ref: '#/components/schemas/RatingSnapshot' }
+            homeBase: { $ref: '#/components/schemas/HomeBaseResponse' }
+            reliabilityStats: { $ref: '#/components/schemas/ReliabilityStatsResponse' }
+            rating: { $ref: '#/components/schemas/RatingResponse' }
     HostProfileRequest:
       type: object
       properties:
-        displayName: { type: string, minLength: 2, maxLength: 50 }
+        displayName: { type: string, minLength: 1, maxLength: 50 }
         bio: { type: string, maxLength: 1000 }
         languages: { type: array, items: { type: string } }
         cuisines: { type: array, items: { type: string } }
-        homeBase: { $ref: '#/components/schemas/HomeBase' }
+        homeBase: { $ref: '#/components/schemas/HomeBaseRequest' }
     HostProfileResponse:
       allOf:
         - $ref: '#/components/schemas/HostProfileRequest'
         - type: object
           properties:
             hostId: { type: string, format: uuid }
+            homeBase: { $ref: '#/components/schemas/HomeBaseResponse' }
             verificationStatus: { type: string, enum: [UNVERIFIED, VERIFIED, REVOKED] }
-            rating: { $ref: '#/components/schemas/RatingSnapshot' }
-    HomeBase:
+            rating: { $ref: '#/components/schemas/RatingResponse' }
+    HomeBaseRequest:
       type: object
       description: Locality-level home base; no exact address is stored.
       required: [city, countryCode]
       properties:
         city: { type: string }
-        region: { type: string }
+        region: { type: string, nullable: true }
         countryCode: { type: string, minLength: 2, maxLength: 2 }
-    ReliabilityStats:
+    HomeBaseResponse:
+      type: object
+      description: Locality-level home base; no exact address is stored.
+      required: [city, countryCode]
+      properties:
+        city: { type: string }
+        region: { type: string, nullable: true }
+        countryCode: { type: string, minLength: 2, maxLength: 2 }
+    ReliabilityStatsResponse:
       type: object
       properties:
         completedBookings: { type: integer, minimum: 0 }
         lateCancellations: { type: integer, minimum: 0 }
         noShows: { type: integer, minimum: 0 }
-    RatingSnapshot:
+    RatingResponse:
       type: object
       properties:
-        average: { type: number, format: double }
+        average: { type: number, description: Decimal average rating. }
         count: { type: integer, minimum: 0 }
     DraftDinnerRequest:
       type: object
-      required: [menuId, title, schedule, capacity, pricePerSlot, bookingPolicy, cancellationPolicy]
+      required: [menuId, title]
       properties:
         menuId: { type: string, format: uuid }
-        title: { type: string }
-        description: { type: string }
-        schedule: { $ref: '#/components/schemas/DinnerScheduleRequest' }
-        capacity: { $ref: '#/components/schemas/Capacity' }
-        pricePerSlot: { $ref: '#/components/schemas/Money' }
-        bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
-        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
+        title: { type: string, minLength: 1 }
+        description: { type: string, nullable: true }
+        schedule:
+          allOf: [{ $ref: '#/components/schemas/DinnerScheduleRequest' }]
+          nullable: true
+        capacity:
+          allOf: [{ $ref: '#/components/schemas/Capacity' }]
+          nullable: true
+        pricePerSlot:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          nullable: true
+        bookingPolicy:
+          allOf: [{ $ref: '#/components/schemas/BookingPolicy' }]
+          nullable: true
+        cancellationPolicy:
+          allOf: [{ $ref: '#/components/schemas/CancellationPolicy' }]
+          nullable: true
     DinnerScheduleRequest:
       type: object
-      required: [startAt, endAt, timeZone, bookingClosesAt]
+      required: [startAtUtc, endAtUtc, timeZone, bookingClosesAtUtc]
       properties:
-        startAt: { type: string, format: date-time }
-        endAt: { type: string, format: date-time }
+        startAtUtc: { type: string, format: date-time }
+        endAtUtc: { type: string, format: date-time }
         timeZone: { type: string, example: Asia/Kolkata }
-        bookingClosesAt: { type: string, format: date-time }
+        bookingClosesAtUtc: { type: string, format: date-time }
     Capacity:
       type: object
       required: [totalSlots, minSlotsPerBooking, maxSlotsPerBooking]
@@ -1785,7 +1810,7 @@ components:
       required: [mode]
       properties:
         mode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
-        approvalTimeoutHours: { type: integer, minimum: 1 }
+        approvalTimeoutHours: { type: integer, minimum: 1, maximum: 720, nullable: true }
     CancellationPolicy:
       type: object
       required: [type, freeCancellationHoursBeforeStart]
@@ -1794,36 +1819,29 @@ components:
         freeCancellationHoursBeforeStart: { type: integer, minimum: 0 }
     SetDinnerVenueRequest:
       type: object
-      required: [address, geoPoint, publicArea]
+      required: [address, geoPoint]
       properties:
         address: { $ref: '#/components/schemas/Address' }
         geoPoint: { $ref: '#/components/schemas/GeoPoint' }
-        publicArea: { $ref: '#/components/schemas/PublicArea' }
-        accessNotes: { type: string }
+        publicAreaRadiusMeters: { type: integer, minimum: 1, description: Defaults to 500 when omitted. }
+        accessNotes: { type: string, nullable: true }
     Address:
       type: object
-      required: [line1, locality, city, region, postalCode, countryCode]
+      required: [line1, city, countryCode]
       properties:
         line1: { type: string }
         line2: { type: string, nullable: true }
-        locality: { type: string }
+        locality: { type: string, nullable: true }
         city: { type: string }
-        region: { type: string }
-        postalCode: { type: string }
-        countryCode: { type: string }
+        region: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        countryCode: { type: string, minLength: 2, maxLength: 2 }
     GeoPoint:
       type: object
       required: [latitude, longitude]
       properties:
         latitude: { type: number, format: double, minimum: -90, maximum: 90 }
         longitude: { type: number, format: double, minimum: -180, maximum: 180 }
-    PublicArea:
-      type: object
-      required: [locality, approximatePoint, radiusMeters]
-      properties:
-        locality: { type: string }
-        approximatePoint: { $ref: '#/components/schemas/GeoPoint' }
-        radiusMeters: { type: integer, minimum: 0 }
     SetDinnerCapacityPriceRequest:
       type: object
       required: [totalSlots, minSlotsPerBooking, maxSlotsPerBooking, pricePerSlot]
@@ -1834,6 +1852,7 @@ components:
         pricePerSlot: { $ref: '#/components/schemas/Money' }
     SetDinnerPoliciesRequest:
       type: object
+      required: [bookingPolicy, cancellationPolicy]
       properties:
         bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
         cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
@@ -1843,88 +1862,202 @@ components:
     CancelDinnerRequest:
       type: object
       properties:
-        reason: { type: string }
+        reason: { type: string, nullable: true }
     DinnerResponse:
       type: object
+      required: [id, hostId, menuId, status, houseRules, dietaryTags, cuisineTags, reservedSlots, availableSlots, version, createdAtUtc, updatedAtUtc]
       properties:
-        id: { type: string, format: uuid }
-        hostId: { type: string, format: uuid }
-        menuId: { type: string, format: uuid }
-        title: { type: string }
-        description: { type: string }
+        id: { type: string }
+        hostId: { type: string }
+        menuId: { type: string }
+        title: { type: string, nullable: true }
+        description: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/DinnerStatus' }
+        schedule:
+          allOf: [{ $ref: '#/components/schemas/DinnerScheduleResponse' }]
+          nullable: true
+        venue:
+          allOf: [{ $ref: '#/components/schemas/DinnerVenueResponse' }]
+          nullable: true
+        capacity:
+          allOf: [{ $ref: '#/components/schemas/DinnerCapacityResponse' }]
+          nullable: true
+        pricePerSlot:
+          allOf: [{ $ref: '#/components/schemas/MoneyResponse' }]
+          nullable: true
+        pricingVersion: { type: integer, nullable: true }
+        bookingPolicy:
+          allOf: [{ $ref: '#/components/schemas/DinnerBookingPolicyResponse' }]
+          nullable: true
+        cancellationPolicy:
+          allOf: [{ $ref: '#/components/schemas/DinnerCancellationPolicyResponse' }]
+          nullable: true
+        houseRules: { type: array, items: { type: string } }
+        dietaryTags: { type: array, items: { type: string } }
+        cuisineTags: { type: array, items: { type: string } }
+        reservedSlots: { type: integer }
+        availableSlots: { type: integer }
         version: { type: integer }
-        startAt: { type: string, format: date-time }
-        endAt: { type: string, format: date-time }
+        createdAtUtc: { type: string, format: date-time }
+        publishedAtUtc: { type: string, format: date-time, nullable: true }
+        updatedAtUtc: { type: string, format: date-time }
+    DinnerScheduleResponse:
+      type: object
+      required: [startAtUtc, endAtUtc, timeZone, bookingClosesAtUtc]
+      properties:
+        startAtUtc: { type: string, format: date-time }
+        endAtUtc: { type: string, format: date-time }
         timeZone: { type: string }
-        bookingClosesAt: { type: string, format: date-time }
-        capacity: { $ref: '#/components/schemas/Capacity' }
-        availableSlots: { type: integer, minimum: 0 }
-        pricePerSlot: { $ref: '#/components/schemas/Money' }
-        pricingVersion: { type: integer }
-        bookingPolicy: { $ref: '#/components/schemas/BookingPolicy' }
-        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
-        publicArea: { $ref: '#/components/schemas/PublicArea' }
+        bookingClosesAtUtc: { type: string, format: date-time }
+    DinnerVenueResponse:
+      type: object
+      required: [address, geoPoint, publicArea]
+      properties:
+        address: { $ref: '#/components/schemas/AddressResponse' }
+        geoPoint: { $ref: '#/components/schemas/GeoPointResponse' }
+        publicArea: { $ref: '#/components/schemas/PublicAreaResponse' }
+        accessNotes: { type: string, nullable: true }
+    AddressResponse:
+      type: object
+      required: [line1, city, countryCode]
+      properties:
+        line1: { type: string }
+        line2: { type: string, nullable: true }
+        locality: { type: string, nullable: true }
+        city: { type: string }
+        region: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        countryCode: { type: string }
+    GeoPointResponse:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+    PublicAreaResponse:
+      type: object
+      required: [locality, approximatePoint, radiusMeters]
+      properties:
+        locality: { type: string }
+        approximatePoint: { $ref: '#/components/schemas/GeoPointResponse' }
+        radiusMeters: { type: integer }
+    DinnerCapacityResponse:
+      type: object
+      required: [totalSlots, minSlotsPerBooking, maxSlotsPerBooking]
+      properties:
+        totalSlots: { type: integer }
+        minSlotsPerBooking: { type: integer }
+        maxSlotsPerBooking: { type: integer }
+    MoneyResponse:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: integer, description: Minor units. }
+        currency: { type: string }
+    DinnerBookingPolicyResponse:
+      type: object
+      required: [mode, approvalTimeoutHours]
+      properties:
+        mode: { type: string }
+        approvalTimeoutHours: { type: integer }
+    DinnerCancellationPolicyResponse:
+      type: object
+      required: [type, freeCancellationHoursBeforeStart]
+      properties:
+        type: { type: string }
+        freeCancellationHoursBeforeStart: { type: integer }
+    CancellationPolicyResponse:
+      $ref: '#/components/schemas/DinnerCancellationPolicyResponse'
+    HostDinnerSummaryResponse:
+      type: object
+      required: [id, title, status, reservedSlots, availableSlots, version]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/DinnerStatus' }
+        startAtUtc: { type: string, format: date-time, nullable: true }
+        totalSlots: { type: integer, nullable: true }
+        reservedSlots: { type: integer }
+        availableSlots: { type: integer }
+        pricingVersion: { type: integer, nullable: true }
+        version: { type: integer }
     DinnerStatus:
       type: string
       enum: [DRAFT, PUBLISHED, BOOKING_CLOSED, COMPLETED, CANCELLED]
     DinnerListResponse:
-      type: object
-      properties:
-        items: { type: array, items: { $ref: '#/components/schemas/DinnerResponse' } }
-        page: { $ref: '#/components/schemas/Page' }
+      type: array
+      description: Bare array of host dinner summaries.
+      items: { $ref: '#/components/schemas/HostDinnerSummaryResponse' }
     SearchDinnersResponse:
       type: object
+      required: [query, results, page]
       properties:
-        query:
-          type: object
-          properties:
-            point: { $ref: '#/components/schemas/GeoPoint' }
-            radiusKm: { type: number }
-            requiredSlots: { type: integer }
-            sort: { type: string }
+        query: { $ref: '#/components/schemas/SearchDinnersQueryResponse' }
         results:
           type: array
           items: { $ref: '#/components/schemas/DinnerSearchResult' }
-        page: { $ref: '#/components/schemas/Page' }
+        page: { $ref: '#/components/schemas/PageResponse' }
+    SearchDinnersQueryResponse:
+      type: object
+      required: [radiusKm, sort]
+      properties:
+        point:
+          allOf: [{ $ref: '#/components/schemas/GeoPointResponse' }]
+          nullable: true
+        radiusKm: { type: number, format: double }
+        requiredSlots: { type: integer, nullable: true }
+        sort: { type: string, enum: [soonest, nearest, price] }
     DinnerSearchResult:
       type: object
+      required: [dinnerId, title, distanceMeters, publicArea, startAtUtc, timeZone, pricePerSlot, availableSlots, bookingMode, cuisineTags, dietaryTags]
       properties:
-        dinnerId: { type: string, format: uuid }
+        dinnerId: { type: string }
         title: { type: string }
-        distanceMeters: { type: integer }
-        publicArea: { $ref: '#/components/schemas/PublicArea' }
-        startAt: { type: string, format: date-time }
+        distanceMeters: { type: number, format: double }
+        publicArea: { $ref: '#/components/schemas/PublicAreaResponse' }
+        startAtUtc: { type: string, format: date-time }
         timeZone: { type: string }
-        pricePerSlot: { $ref: '#/components/schemas/Money' }
+        pricePerSlot: { $ref: '#/components/schemas/MoneyResponse' }
         availableSlots: { type: integer }
-        bookingMode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
+        bookingMode: { type: string }
         cuisineTags: { type: array, items: { type: string } }
         dietaryTags: { type: array, items: { type: string } }
-        host: { $ref: '#/components/schemas/HostSummary' }
-        dinnerRating: { $ref: '#/components/schemas/RatingSnapshot' }
-        menuRating: { $ref: '#/components/schemas/RatingSnapshot' }
-    HostSummary:
+    DinnerDetailsResponse:
+      type: object
+      required: [dinnerId, hostId, menuId, title, description, status, availableSlots, dietaryTags, cuisineTags]
+      properties:
+        dinnerId: { type: string }
+        hostId: { type: string }
+        menuId: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { $ref: '#/components/schemas/DinnerStatus' }
+        startAtUtc: { type: string, format: date-time, nullable: true }
+        endAtUtc: { type: string, format: date-time, nullable: true }
+        timeZone: { type: string, nullable: true }
+        bookingClosesAtUtc: { type: string, format: date-time, nullable: true }
+        publicArea:
+          allOf: [{ $ref: '#/components/schemas/PublicAreaResponse' }]
+          nullable: true
+        capacity:
+          allOf: [{ $ref: '#/components/schemas/DinnerCapacityResponse' }]
+          nullable: true
+        availableSlots: { type: integer }
+        pricePerSlot:
+          allOf: [{ $ref: '#/components/schemas/MoneyResponse' }]
+          nullable: true
+        pricingVersion: { type: integer, nullable: true }
+        bookingMode: { type: string, nullable: true }
+        cancellationPolicy:
+          allOf: [{ $ref: '#/components/schemas/DinnerCancellationPolicyResponse' }]
+          nullable: true
+        dietaryTags: { type: array, items: { type: string } }
+        cuisineTags: { type: array, items: { type: string } }
+    PageResponse:
       type: object
       properties:
-        hostId: { type: string, format: uuid }
-        displayName: { type: string }
-        rating: { $ref: '#/components/schemas/RatingSnapshot' }
-        verified: { type: boolean }
-    DinnerDetailsResponse:
-      allOf:
-        - $ref: '#/components/schemas/DinnerSearchResult'
-        - type: object
-          properties:
-            description: { type: string }
-            endAt: { type: string, format: date-time }
-            bookingClosesAt: { type: string, format: date-time }
-            capacity: { $ref: '#/components/schemas/Capacity' }
-            pricingVersion: { type: integer }
-            cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
-            hostId: { type: string, format: uuid }
-            menuId: { type: string, format: uuid }
-            rating: { $ref: '#/components/schemas/RatingSnapshot' }
+        nextCursor: { type: string, nullable: true }
+        limit: { type: integer }
     QuoteRequest:
       type: object
       required: [slots]
@@ -1932,44 +2065,36 @@ components:
         slots: { type: integer, minimum: 1 }
     QuoteResponse:
       type: object
+      required: [dinnerId, slots, pricePerSlot, pricingVersion, availableSlots, breakdown, validUntilUtc]
       properties:
-        quoteId: { type: string, format: uuid }
-        dinnerId: { type: string, format: uuid }
+        dinnerId: { type: string }
         slots: { type: integer }
-        availability:
-          type: object
-          properties:
-            availableSlots: { type: integer }
-            bookable: { type: boolean }
-            reason: { type: string, nullable: true }
+        pricePerSlot: { $ref: '#/components/schemas/MoneyResponse' }
         pricingVersion: { type: integer }
-        bill: { $ref: '#/components/schemas/Bill' }
-        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
-        issuedAt: { type: string, format: date-time }
-        validUntil: { type: string, format: date-time }
-    Bill:
+        availableSlots: { type: integer }
+        breakdown: { $ref: '#/components/schemas/PriceBreakdownResponse' }
+        validUntilUtc: { type: string, format: date-time }
+    PriceBreakdownResponse:
       type: object
+      required: [subtotal, platformFee, tax, total, lines]
       properties:
-        currency: { type: string }
+        subtotal: { $ref: '#/components/schemas/MoneyResponse' }
+        platformFee: { $ref: '#/components/schemas/MoneyResponse' }
+        tax: { $ref: '#/components/schemas/MoneyResponse' }
+        total: { $ref: '#/components/schemas/MoneyResponse' }
         lines:
           type: array
-          items: { $ref: '#/components/schemas/BillLine' }
-        subtotal: { $ref: '#/components/schemas/Money' }
-        platformFee: { $ref: '#/components/schemas/Money' }
-        tax: { $ref: '#/components/schemas/Money' }
-        total: { $ref: '#/components/schemas/Money' }
-        paymentMode: { type: string, enum: [PAY_ON_ARRIVAL] }
-    BillLine:
+          items: { $ref: '#/components/schemas/BillLineResponse' }
+    BillLineResponse:
       type: object
+      required: [code, description, quantity, amount]
       properties:
-        code: { type: string, enum: [SEAT, PLATFORM_FEE, TAX, TOTAL] }
+        code: { type: string }
         description: { type: string }
         quantity: { type: integer }
-        unitAmount:
-          allOf: [{ $ref: '#/components/schemas/Money' }]
-          nullable: true
+        unitAmount: { type: integer, nullable: true }
         rate: { type: number, nullable: true }
-        amount: { $ref: '#/components/schemas/Money' }
+        amount: { type: integer, description: Minor units. }
     RequestBookingRequest:
       type: object
       required: [dinnerId, slots, quotedPricingVersion]
@@ -1980,128 +2105,204 @@ components:
         attendees:
           type: array
           items: { $ref: '#/components/schemas/AttendeeRequest' }
-        guestNote: { type: string }
+        guestNote: { type: string, nullable: true }
     AttendeeRequest:
       type: object
       required: [displayName, isPrimary]
       properties:
-        displayName: { type: string }
+        displayName: { type: string, minLength: 1, maxLength: 200 }
         dietaryNote: { type: string, nullable: true }
         isPrimary: { type: boolean }
     BookingResponse:
       type: object
+      required: [id, dinnerId, hostId, guestId, menuId, status, slots, attendees, dinnerTiming, cancellationPolicy, bookingMode, bill, version, createdAtUtc, updatedAtUtc]
       properties:
-        id: { type: string, format: uuid }
-        dinnerId: { type: string, format: uuid }
-        hostId: { type: string, format: uuid }
-        guestId: { type: string, format: uuid }
+        id: { type: string }
+        dinnerId: { type: string }
+        hostId: { type: string }
+        guestId: { type: string }
+        menuId: { type: string }
         status: { $ref: '#/components/schemas/BookingStatus' }
-        version: { type: integer }
         slots: { type: integer }
         attendees:
           type: array
-          items: { $ref: '#/components/schemas/AttendeeRequest' }
-        bill: { $ref: '#/components/schemas/Bill' }
-        bookingMode: { type: string, enum: [INSTANT, REQUIRES_APPROVAL] }
-        dinnerTiming:
-          type: object
-          properties:
-            startAt: { type: string, format: date-time }
-            timeZone: { type: string }
-        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicy' }
-        approvalDeadline: { type: string, format: date-time, nullable: true }
-        decision: { $ref: '#/components/schemas/Decision' }
-        cancellation: { $ref: '#/components/schemas/CancellationInfo' }
+          items: { $ref: '#/components/schemas/AttendeeResponse' }
         guestNote: { type: string, nullable: true }
+        dinnerTiming: { $ref: '#/components/schemas/DinnerTimingResponse' }
+        cancellationPolicy: { $ref: '#/components/schemas/CancellationPolicyResponse' }
+        bookingMode: { type: string }
+        approvalDeadline:
+          allOf: [{ $ref: '#/components/schemas/ApprovalDeadlineResponse' }]
+          nullable: true
+        bill: { $ref: '#/components/schemas/BillResponse' }
+        decision:
+          allOf: [{ $ref: '#/components/schemas/DecisionResponse' }]
+          nullable: true
+        cancellation:
+          allOf: [{ $ref: '#/components/schemas/CancellationResponse' }]
+          nullable: true
+        version: { type: integer }
+        createdAtUtc: { type: string, format: date-time }
+        updatedAtUtc: { type: string, format: date-time }
+    AttendeeResponse:
+      type: object
+      required: [id, displayName, isPrimary]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        dietaryNote: { type: string, nullable: true }
+        isPrimary: { type: boolean }
+    DinnerTimingResponse:
+      type: object
+      required: [startAtUtc, timeZone]
+      properties:
+        startAtUtc: { type: string, format: date-time }
+        timeZone: { type: string }
+    ApprovalDeadlineResponse:
+      type: object
+      required: [expiresAtUtc]
+      properties:
+        expiresAtUtc: { type: string, format: date-time }
+    DecisionResponse:
+      type: object
+      required: [decidedAtUtc, decidedBy]
+      properties:
+        decidedAtUtc: { type: string, format: date-time }
+        decidedBy: { type: string, enum: [SYSTEM, HOST, GUEST] }
+        reason: { type: string, nullable: true }
+    CancellationResponse:
+      type: object
+      required: [cancelledAtUtc, cancelledBy, isLate]
+      properties:
+        cancelledAtUtc: { type: string, format: date-time }
+        cancelledBy: { type: string, enum: [SYSTEM, HOST, GUEST] }
+        reason: { type: string, nullable: true }
+        isLate: { type: boolean }
+    BillResponse:
+      type: object
+      required: [id, currency, priceBasis, lines, subtotal, platformFee, tax, total, paymentMode, calculatedAtUtc]
+      properties:
+        id: { type: string }
+        currency: { type: string }
+        priceBasis: { $ref: '#/components/schemas/PriceBasisResponse' }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/BillLineResponse' }
+        subtotal: { $ref: '#/components/schemas/MoneyResponse' }
+        platformFee: { $ref: '#/components/schemas/MoneyResponse' }
+        tax: { $ref: '#/components/schemas/MoneyResponse' }
+        total: { $ref: '#/components/schemas/MoneyResponse' }
+        paymentMode: { type: string, enum: [PAY_ON_ARRIVAL] }
+        calculatedAtUtc: { type: string, format: date-time }
+    PriceBasisResponse:
+      type: object
+      required: [pricePerSlotAmount, currency, pricingVersion, platformFeeRate, taxRate]
+      properties:
+        pricePerSlotAmount: { type: integer }
+        currency: { type: string }
+        pricingVersion: { type: integer }
+        platformFeeRate: { type: number }
+        taxRate: { type: number }
+    BookingSummaryResponse:
+      type: object
+      required: [id, dinnerId, status, slots, startAtUtc, total, version, createdAtUtc]
+      properties:
+        id: { type: string }
+        dinnerId: { type: string }
+        status: { $ref: '#/components/schemas/BookingStatus' }
+        slots: { type: integer }
+        startAtUtc: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/MoneyResponse' }
+        version: { type: integer }
+        createdAtUtc: { type: string, format: date-time }
     BookingStatus:
       type: string
       enum: [REQUESTED, PENDING_HOST_APPROVAL, CONFIRMED, REJECTED, EXPIRED, CANCELLED_BY_GUEST, CANCELLED_BY_HOST, NO_SHOW, COMPLETED]
-    Decision:
-      type: object
-      nullable: true
-      properties:
-        decidedAt: { type: string, format: date-time }
-        decidedBy: { type: string, format: uuid }
-        reason: { type: string, nullable: true }
-    CancellationInfo:
-      type: object
-      nullable: true
-      properties:
-        cancelledAt: { type: string, format: date-time }
-        cancelledBy: { type: string, format: uuid }
-        reason: { type: string, nullable: true }
-        late: { type: boolean }
     BookingListResponse:
-      type: object
-      properties:
-        items: { type: array, items: { $ref: '#/components/schemas/BookingResponse' } }
-        page: { $ref: '#/components/schemas/Page' }
+      type: array
+      description: Bare array of bookings for a dinner.
+      items: { $ref: '#/components/schemas/BookingResponse' }
+    BookingSummaryListResponse:
+      type: array
+      description: Bare array of the caller's booking summaries.
+      items: { $ref: '#/components/schemas/BookingSummaryResponse' }
     CancelBookingRequest:
       type: object
       properties:
-        reason: { type: string }
-    BookingDecisionRequest:
+        reason: { type: string, nullable: true }
+    HostDecisionRequest:
       type: object
       properties:
-        reason: { type: string }
+        reason: { type: string, nullable: true }
     ReviewOpportunityListResponse:
       type: object
+      required: [items]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/ReviewOpportunity' }
-    ReviewOpportunity:
+          items: { $ref: '#/components/schemas/ReviewOpportunityResponse' }
+    ReviewOpportunityResponse:
       type: object
+      required: [bookingId, reviewWindow, slots]
       properties:
         bookingId: { type: string, format: uuid }
-        reviewWindow:
-          type: object
-          properties:
-            opensAt: { type: string, format: date-time }
-            closesAt: { type: string, format: date-time }
+        reviewWindow: { $ref: '#/components/schemas/ReviewWindowResponse' }
         slots:
           type: array
-          items: { $ref: '#/components/schemas/ReviewSlot' }
-    ReviewSlot:
+          items: { $ref: '#/components/schemas/ReviewSlotResponse' }
+    ReviewWindowResponse:
       type: object
+      required: [opensAt, closesAt]
+      properties:
+        opensAt: { type: string, format: date-time }
+        closesAt: { type: string, format: date-time }
+    ReviewSlotResponse:
+      type: object
+      required: [slotId, reviewer, subject, status]
       properties:
         slotId: { type: string, format: uuid }
-        reviewer:
-          type: object
-          properties:
-            userId: { type: string, format: uuid }
-            role: { type: string, enum: [GUEST, HOST] }
-        subject: { $ref: '#/components/schemas/SubjectRef' }
+        reviewer: { $ref: '#/components/schemas/ReviewerResponse' }
+        subject: { $ref: '#/components/schemas/ReviewSubjectResponse' }
         status: { type: string, enum: [OPEN, COMPLETED, EXPIRED] }
         reviewId: { type: string, format: uuid, nullable: true }
-    SubjectRef:
+    ReviewerResponse:
+      type: object
+      required: [userId, role]
+      properties:
+        userId: { type: string, format: uuid }
+        role: { type: string }
+    ReviewSubjectResponse:
       type: object
       required: [type, id]
       properties:
         type: { $ref: '#/components/schemas/ReviewSubjectType' }
         id: { type: string, format: uuid }
+    ReviewSubjectRequest:
+      $ref: '#/components/schemas/ReviewSubjectResponse'
     ReviewSubjectType:
       type: string
       enum: [DINNER, HOST, MENU, GUEST]
     SubmitReviewRequest:
       type: object
-      required: [bookingId, subject, overall, body]
+      required: [bookingId, slotId, subject, overall, body]
       properties:
         bookingId: { type: string, format: uuid }
-        slotId: { type: string, format: uuid, description: Optional but recommended to bind to a specific review slot. }
-        subject: { $ref: '#/components/schemas/SubjectRef' }
+        slotId: { type: string, format: uuid, description: Required; binds the review to a specific review slot. }
+        subject: { $ref: '#/components/schemas/ReviewSubjectRequest' }
         overall: { type: integer, minimum: 1, maximum: 5 }
         criteria:
           type: array
-          items: { $ref: '#/components/schemas/CriterionScore' }
-        title: { type: string }
-        body: { type: string, maxLength: 2000 }
-    CriterionScore:
+          items: { $ref: '#/components/schemas/CriterionScoreRequest' }
+        title: { type: string, maxLength: 120, nullable: true }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+    CriterionScoreResponse:
       type: object
       required: [criterion, score]
       properties:
         criterion: { type: string, description: "DINNER: FOOD|AMBIENCE|VALUE; HOST: HOSPITALITY|COMMUNICATION|CLEANLINESS; MENU: TASTE|VARIETY|ACCURACY; GUEST: RESPECT|PUNCTUALITY|COMMUNICATION" }
         score: { type: integer, minimum: 1, maximum: 5 }
+    CriterionScoreRequest:
+      $ref: '#/components/schemas/CriterionScoreResponse'
     EditReviewRequest:
       type: object
       required: [overall, body]
@@ -2109,53 +2310,61 @@ components:
         overall: { type: integer, minimum: 1, maximum: 5 }
         criteria:
           type: array
-          items: { $ref: '#/components/schemas/CriterionScore' }
-        title: { type: string }
-        body: { type: string, maxLength: 2000 }
+          items: { $ref: '#/components/schemas/CriterionScoreRequest' }
+        title: { type: string, maxLength: 120, nullable: true }
+        body: { type: string, minLength: 1, maxLength: 2000 }
     ReviewResponse:
       type: object
+      required: [id, bookingId, subject, overall, criteria, body, status, version, submittedAtUtc, editableUntilUtc]
       properties:
         id: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
-        subject: { $ref: '#/components/schemas/SubjectRef' }
+        subject: { $ref: '#/components/schemas/ReviewSubjectResponse' }
         overall: { type: integer }
         criteria:
           type: array
-          items: { $ref: '#/components/schemas/CriterionScore' }
+          items: { $ref: '#/components/schemas/CriterionScoreResponse' }
         title: { type: string, nullable: true }
         body: { type: string }
         status: { type: string, enum: [PUBLISHED, HIDDEN] }
-        version: { type: integer }
         reply:
-          type: object
+          allOf: [{ $ref: '#/components/schemas/ReviewReplyResponse' }]
           nullable: true
-          properties:
-            body: { type: string }
-            repliedAt: { type: string, format: date-time }
-        createdAt: { type: string, format: date-time }
+        version: { type: integer }
+        submittedAtUtc: { type: string, format: date-time }
+        editableUntilUtc: { type: string, format: date-time }
+    ReviewReplyResponse:
+      type: object
+      required: [body, repliedAtUtc]
+      properties:
+        body: { type: string }
+        repliedAtUtc: { type: string, format: date-time }
     ReplyToReviewRequest:
       type: object
       required: [body]
       properties:
-        body: { type: string, maxLength: 2000 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
     ReportReviewRequest:
       type: object
       required: [reason]
       properties:
-        reason: { type: string }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
     ReportReviewResponse:
       type: object
+      required: [reviewId, reported]
       properties:
         reviewId: { type: string, format: uuid }
         reported: { type: boolean }
     RatingSummaryResponse:
       type: object
+      required: [subject, count, average, distribution]
       properties:
-        subject: { $ref: '#/components/schemas/SubjectRef' }
+        subject: { $ref: '#/components/schemas/ReviewSubjectResponse' }
         count: { type: integer, minimum: 0 }
         average: { type: number, format: double }
         distribution:
           type: object
+          required: ['1', '2', '3', '4', '5']
           properties:
             '1': { type: integer, minimum: 0 }
             '2': { type: integer, minimum: 0 }
@@ -2164,14 +2373,23 @@ components:
             '5': { type: integer, minimum: 0 }
     ReviewListResponse:
       type: object
+      required: [items, page]
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/ReviewResponse' } }
-        page: { $ref: '#/components/schemas/Page' }
-    AdminReasonRequest:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewResponse' }
+        page: { $ref: '#/components/schemas/PageResponse' }
+    SuspendUserRequest:
       type: object
+      required: [reason]
       properties:
-        reason: { type: string }
-    AdminGrantRoleRequest:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    HideReviewRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    GrantAdminRoleRequest:
       type: object
       properties:
         reason: { type: string, nullable: true, maxLength: 500 }
@@ -2201,8 +2419,3 @@ components:
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [PUBLISHED, HIDDEN] }
-    Page:
-      type: object
-      properties:
-        nextCursor: { type: string, nullable: true }
-        limit: { type: integer }
