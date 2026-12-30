@@ -5,7 +5,7 @@
 namespace BlaBlaDinner.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class dinnersearch : Migration
+    public partial class DinnerSearch : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

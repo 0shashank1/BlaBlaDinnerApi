@@ -14,7 +14,7 @@ namespace BlaBlaDinner.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(BlaBlaDinnerDbContext))]
     [Migration("20261230063335_dinnersearch")]
-    partial class dinnersearch
+    partial class DinnerSearch
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

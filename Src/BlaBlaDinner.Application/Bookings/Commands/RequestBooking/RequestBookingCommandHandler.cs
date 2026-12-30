@@ -120,6 +120,11 @@ public class RequestBookingCommandHandler(
         }
         else
         {
+            if (dinner.BookingPolicy is null)
+            {
+                return Errors.Booking.DinnerNotBookable;
+            }
+
             var expiresAt = dateTimeProvider.UtcNow.AddHours(dinner.BookingPolicy.ApprovalTimeoutHours);
             var deadline = ApprovalDeadline.Create(expiresAt, dateTimeProvider.UtcNow);
             if (deadline.IsError) return deadline.Errors;

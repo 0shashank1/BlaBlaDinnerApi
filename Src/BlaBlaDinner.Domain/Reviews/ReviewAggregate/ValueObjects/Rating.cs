@@ -13,7 +13,8 @@ public sealed class Rating : ValueObject
     public RatingScore Overall { get; }
     public IReadOnlyList<CriterionScore> Criteria => _criteria.AsReadOnly();
 
-    private Rating() { }
+    // Parameterless constructor for EF Core; Overall is populated from storage on materialization.
+    private Rating() => Overall = null!;
 
     private Rating(RatingScore overall, IEnumerable<CriterionScore> criteria)
     {

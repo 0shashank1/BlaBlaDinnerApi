@@ -10,14 +10,17 @@ internal static class BookingHelpers
 {
     public static ErrorOr<DinnerOffer> ToOffer(DinnerAggregate dinner)
     {
-        if (dinner.Schedule is null || dinner.Capacity is null || dinner.Pricing is null)
+        if (dinner.Schedule is null || dinner.Capacity is null || dinner.Pricing is null ||
+            dinner.BookingPolicy is null || dinner.CancellationPolicy is null)
         {
             return Errors.Booking.DinnerNotBookable;
         }
 
-        var schedule = dinner.Schedule!;
-        var capacity = dinner.Capacity!;
-        var pricing = dinner.Pricing!;
+        var schedule = dinner.Schedule;
+        var capacity = dinner.Capacity;
+        var pricing = dinner.Pricing;
+        var bookingPolicy = dinner.BookingPolicy;
+        var cancellationPolicy = dinner.CancellationPolicy;
         return new DinnerOffer(
             DinnerId.Rehydrate(dinner.Id.Value),
             HostId.Rehydrate(dinner.HostId.Value),
@@ -28,9 +31,9 @@ internal static class BookingHelpers
             capacity.MinSlotsPerBooking,
             capacity.MaxSlotsPerBooking,
             dinner.AvailableSlots,
-            dinner.BookingPolicy.Mode.Name,
-            dinner.CancellationPolicy.Type.Name,
-            dinner.CancellationPolicy.FreeCancellationHoursBeforeStart,
+            bookingPolicy.Mode.Name,
+            cancellationPolicy.Type.Name,
+            cancellationPolicy.FreeCancellationHoursBeforeStart,
             schedule.StartAtUtc,
             schedule.TimeZone,
             schedule.BookingClosesAtUtc);
