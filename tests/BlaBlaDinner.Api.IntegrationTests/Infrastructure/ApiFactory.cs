@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -60,6 +61,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public InMemoryReviewRepository Reviews { get; } = new();
     public InMemoryRatingSummaryRepository RatingSummaries { get; } = new();
     public RecordingUnitOfWork UnitOfWork { get; } = new();
+    public InMemoryDinnerSearchRepository DinnerSearch { get; }
+    public ResettableMemoryCache ResponseCache { get; } = new();
+
+    public ApiFactory()
+    {
+        DinnerSearch = new InMemoryDinnerSearchRepository(Dinners, new DateTimeProvider());
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -116,6 +124,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IHostProfileRepository>();
             services.RemoveAll<IMenuRepository>();
             services.RemoveAll<IDinnerRepository>();
+            services.RemoveAll<IDinnerSearchRepository>();
             services.RemoveAll<IBookingRepository>();
             services.RemoveAll<IReviewOpportunityRepository>();
             services.RemoveAll<IReviewRepository>();
@@ -127,11 +136,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddSingleton<IHostProfileRepository>(HostProfiles);
             services.AddSingleton<IMenuRepository>(Menus);
             services.AddSingleton<IDinnerRepository>(Dinners);
+            services.AddSingleton<IDinnerSearchRepository>(DinnerSearch);
             services.AddSingleton<IBookingRepository>(Bookings);
             services.AddSingleton<IReviewOpportunityRepository>(ReviewOpportunities);
             services.AddSingleton<IReviewRepository>(Reviews);
             services.AddSingleton<IRatingSummaryRepository>(RatingSummaries);
             services.AddSingleton<IUnitOfWork>(UnitOfWork);
+            services.AddSingleton<IMemoryCache>(ResponseCache);
         });
     }
 
@@ -147,6 +158,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Reviews.Reset();
         RatingSummaries.Reset();
         UnitOfWork.Reset();
+        ResponseCache.Reset();
     }
 
     public Guid SeedAdmin() => SeedUser([Role.Admin]);

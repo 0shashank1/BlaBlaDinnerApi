@@ -1,6 +1,5 @@
 using ErrorOr;
 using MediatR;
-using DinnerAggregate = BlaBlaDinner.Domain.Dinner.DinnerAggregate.Dinner;
 
 namespace BlaBlaDinner.Application.Discovery.Queries.SearchDinners;
 
@@ -29,4 +28,19 @@ public record SearchDinnersResult(
     string? NextCursor,
     int Limit);
 
-public record DinnerSearchItem(DinnerAggregate Dinner, double DistanceMeters);
+public record DinnerSearchItem(
+    Guid DinnerId,
+    string Title,
+    double DistanceMeters,
+    string PublicAreaLocality,
+    double PublicAreaLatitude,
+    double PublicAreaLongitude,
+    int PublicAreaRadiusMeters,
+    DateTime StartAtUtc,
+    string TimeZone,
+    int PriceMinorUnits,
+    string PriceCurrency,
+    int AvailableSlots,
+    string BookingMode,
+    IReadOnlyList<string> CuisineTags,
+    IReadOnlyList<string> DietaryTags);

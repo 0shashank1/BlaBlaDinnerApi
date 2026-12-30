@@ -1,36 +1,39 @@
-# Discovery endpoints (designed)
+# Discovery endpoints
 
-> **Status: DESIGNED — NOT IMPLEMENTED.** These read-side endpoints come from `blabladinner-domain-model.md` §11 / §6.7 / §8.3 and `Docs/DomainModels/Architecture.md` §10. There is no controller or handler for them; calling these routes against the running API returns `404`. Routes are shown with the design sketch's `/api/v1` prefix.
-
-Discovery has **no aggregates**. It owns `DinnerSearchView` projections built from Dinner/Domain events and is eventually consistent with the Dinner, Booking, and Reviews contexts. The exact venue address and precise guest location are never published here — only `publicArea` with an approximate point and radius.
+> **Status: LIVE.** `GET /api/v1/discovery/dinners` and `GET /api/v1/dinners/{id}` are implemented by `DiscoveryController`, `SearchDinnersQueryHandler`, and the Postgres-backed `DinnerSearchRepository`. This read path queries a flat SQL projection of `Dinners` + `DinnerSeatAllocations` and never loads domain aggregates for search. Exact venue coordinates and street addresses are never published — only `publicArea` with an approximate point and radius.
 
 <a id="get-apiv1discoverydinners"></a>
 
 ## `GET /api/v1/discovery/dinners`
 
-`SearchDinners`. Public; no token required in the design model.
+`SearchDinners`. Public; no token required. Short `Cache-Control: public, max-age=15` and per-IP fixed-window rate limiting (60 requests/minute) apply.
 
 ### Query parameters
 
 | Parameter | Type | Notes |
 |---|---|---|
-| `lat`, `lng` | number | Search point (WGS-84); `lat` ∈ [-90,90], `lng` ∈ [-180,180] |
-| `radiusKm` | number | Maximum distance from the point |
-| `from`, `to` | ISO-8601 date | Start-date window |
+| `lat`, `lng` | number | Search point (WGS-84); must be provided together; `lat` ∈ [-90,90], `lng` ∈ [-180,180] |
+| `radiusKm` | number | Maximum distance from the point; default `25`, max `200` |
+| `from`, `to` | ISO-8601 date | `ScheduleStartAtUtc` window (UTC) |
 | `slots` | integer | Required party size; results must have `availableSlots ≥ slots` |
 | `maxPrice` | integer | Minor units, inclusive |
-| `dietary` | string or CSV | `VEGETARIAN`, `NON_VEGETARIAN`, `HALAL`, `GLUTEN_FREE`, … |
-| `minRating` | number | Minimum (dinner/host) rating |
-| `sort` | string | `distance` (default) or `startAt`; default ordering `distance ASC, startAt ASC` |
-| `limit` | integer | Page size; keyset pagination via `cursor` |
+| `dietary` | string or CSV | All specified tags must be present (`VEGETARIAN`, `VEGAN`, `NON_VEGETARIAN`, `HALAL`, `JAIN`, `GLUTEN_FREE`, `DAIRY_FREE`, `NUT_FREE`) |
+| `cuisine` | string or CSV | Any specified cuisine tag may match |
+| `bookingMode` | string | `INSTANT` or `REQUIRES_APPROVAL` |
+| `sort` | string | `soonest` (default), `nearest` (requires `lat`/`lng`), or `price` |
+| `limit` | integer | Page size, 1–100 (default 20) |
+| `cursor` | string | Opaque keyset cursor returned in `page.nextCursor` |
 
-Example: `/api/v1/discovery/dinners?lat=17.4239&lng=78.4738&radiusKm=10&from=2027-01-01&to=2027-01-31&slots=3&maxPrice=200000&dietary=HALAL&minRating=4&sort=distance&limit=20`
+Example: `/api/v1/discovery/dinners?lat=17.4239&lng=78.4738&radiusKm=10&from=2027-01-01&to=2027-01-31&slots=3&maxPrice=200000&dietary=HALAL&sort=nearest&limit=20`
 
 ### Query handler algorithm
 
-1. Bounding-box pre-filter → `ST_DWithin(publicPoint, :point, :radiusMeters)`.
-2. Filter `status = PUBLISHED`, `startAt > now`, `bookingClosesAt > now`, `availableSlots ≥ slots`, date range, price, tags, rating.
-3. Compute `distanceMeters`, sort, and return a keyset page.
+1. Validate parameters and decode/verify the cursor (sort must match the cursor's sort).
+2. Postgres SQL filters `status IN ('Published', 'BookingClosed')`, `startAt > now`, `bookingClosesAt > now`, availability, date/price/booking-mode/tag predicates.
+3. When a point is supplied, bounding-box prefilter + SQL Haversine distance (`distanceMeters <= radiusKm * 1000`).
+4. Deterministic keyset ordering (`sort ASC, startAtUtc ASC, dinnerId::text ASC`), `LIMIT limit + 1`, and opaque cursor over the last returned row.
+
+Discovery responses include the approximate public area only; the write-model aggregate is never returned.
 
 ### Response: 200 OK
 
@@ -40,7 +43,7 @@ Example: `/api/v1/discovery/dinners?lat=17.4239&lng=78.4738&radiusKm=10&from=202
     "point": { "latitude": 17.4239, "longitude": 78.4738 },
     "radiusKm": 10,
     "requiredSlots": 3,
-    "sort": "distance"
+    "sort": "nearest"
   },
   "results": [
     {

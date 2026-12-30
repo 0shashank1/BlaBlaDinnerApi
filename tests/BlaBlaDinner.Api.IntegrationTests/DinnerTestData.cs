@@ -74,7 +74,7 @@ internal static class DinnerTestData
         bookingClosesAtUtc = bookingCloses
     };
 
-    public static object Venue() => new
+    public static object Venue(double latitude = HyderabadLatitude, double longitude = HyderabadLongitude) => new
     {
         address = new
         {
@@ -86,7 +86,7 @@ internal static class DinnerTestData
             postalCode = "500034",
             countryCode = "IN"
         },
-        geoPoint = new { latitude = HyderabadLatitude, longitude = HyderabadLongitude },
+        geoPoint = new { latitude, longitude },
         publicAreaRadiusMeters = 500,
         accessNotes = "Ring the bell at the gate"
     };
@@ -155,11 +155,21 @@ internal static class DinnerTestData
         string title = "Autumn dinner",
         string[]? cuisineTags = null,
         string[]? dietaryTags = null,
-        string bookingMode = "INSTANT")
+        string bookingMode = "INSTANT",
+        int priceAmount = 2500,
+        int totalSlots = 6,
+        double startInHours = 24,
+        double latitude = HyderabadLatitude,
+        double longitude = HyderabadLongitude)
     {
+        var start = DateTime.UtcNow.AddHours(startInHours);
+        var schedule = Schedule(start, start.AddHours(2), start.AddHours(-2));
         var menuId = await CreateActiveMenuAsync(client, token, $"{title} menu");
         using var draft = await client.SendAsync(
-            HttpHelpers.Post("/api/v1/dinners", Draft(menuId, title), token));
+            HttpHelpers.Post(
+                "/api/v1/dinners",
+                Draft(menuId, title, schedule: schedule, capacity: Capacity(totalSlots), price: Money(priceAmount)),
+                token));
         Assert.Equal(HttpStatusCode.OK, draft.StatusCode);
         Guid dinnerId;
         using (var json = await HttpHelpers.ReadJsonAsync(draft))
@@ -168,7 +178,7 @@ internal static class DinnerTestData
         }
 
         using var venue = await client.SendAsync(
-            HttpHelpers.Put($"/api/v1/dinners/{dinnerId}/venue", Venue(), token));
+            HttpHelpers.Put($"/api/v1/dinners/{dinnerId}/venue", Venue(latitude, longitude), token));
         Assert.Equal(HttpStatusCode.OK, venue.StatusCode);
 
         using var policies = await client.SendAsync(HttpHelpers.Put(

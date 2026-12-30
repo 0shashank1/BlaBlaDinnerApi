@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IHostProfileRepository, HostProfileRepository>();
         services.AddScoped<IMenuRepository, MenuRepository>();
         services.AddScoped<IDinnerRepository, DinnerRepository>();
+        services.AddScoped<IDinnerSearchRepository, DinnerSearchRepository>();
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IReviewOpportunityRepository, ReviewOpportunityRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();

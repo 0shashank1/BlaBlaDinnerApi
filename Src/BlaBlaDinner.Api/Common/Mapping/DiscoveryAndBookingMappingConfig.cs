@@ -3,9 +3,6 @@ using BlaBlaDinner.Application.Discovery.Queries.SearchDinners;
 using BlaBlaDinner.Contracts.Bookings;
 using BlaBlaDinner.Contracts.Discovery;
 using BlaBlaDinner.Domain.Booking.BookingAggregate;
-using BlaBlaDinner.Domain.Booking.BookingAggregate.Entities;
-using BlaBlaDinner.Domain.Booking.BookingAggregate.Services;
-using BlaBlaDinner.Domain.Booking.BookingAggregate.ValueObjects;
 using Mapster;
 using DinnerAggregate = BlaBlaDinner.Domain.Dinner.DinnerAggregate.Dinner;
 using DinnerContracts = BlaBlaDinner.Contracts.Dinners;
@@ -26,17 +23,20 @@ public class DiscoveryAndBookingMappingConfig : IRegister
             .Map(dest => dest.Page, src => new PageResponse(src.NextCursor, src.Limit));
 
         config.NewConfig<DinnerSearchItem, DinnerSearchResultResponse>()
-            .Map(dest => dest.DinnerId, src => src.Dinner.Id.Value.ToString())
-            .Map(dest => dest.Title, src => src.Dinner.Title.Value)
+            .Map(dest => dest.DinnerId, src => src.DinnerId.ToString())
+            .Map(dest => dest.Title, src => src.Title)
             .Map(dest => dest.DistanceMeters, src => src.DistanceMeters)
-            .Map(dest => dest.PublicArea, src => src.Dinner.Venue!.PublicArea)
-            .Map(dest => dest.StartAtUtc, src => src.Dinner.Schedule!.StartAtUtc)
-            .Map(dest => dest.TimeZone, src => src.Dinner.Schedule!.TimeZone)
-            .Map(dest => dest.PricePerSlot, src => src.Dinner.Pricing!.PricePerSlot)
-            .Map(dest => dest.AvailableSlots, src => src.Dinner.AvailableSlots)
-            .Map(dest => dest.BookingMode, src => src.Dinner.BookingPolicy.Mode.Name)
-            .Map(dest => dest.CuisineTags, src => src.Dinner.CuisineTags.Select(t => t.Value).ToList())
-            .Map(dest => dest.DietaryTags, src => src.Dinner.DietaryTags.Select(t => t.Name).ToList());
+            .Map(dest => dest.PublicArea, src => new DinnerContracts.PublicAreaResponse(
+                src.PublicAreaLocality,
+                new DinnerContracts.GeoPointResponse(src.PublicAreaLatitude, src.PublicAreaLongitude),
+                src.PublicAreaRadiusMeters))
+            .Map(dest => dest.StartAtUtc, src => src.StartAtUtc)
+            .Map(dest => dest.TimeZone, src => src.TimeZone)
+            .Map(dest => dest.PricePerSlot, src => new DinnerContracts.MoneyResponse(src.PriceMinorUnits, src.PriceCurrency))
+            .Map(dest => dest.AvailableSlots, src => src.AvailableSlots)
+            .Map(dest => dest.BookingMode, src => src.BookingMode)
+            .Map(dest => dest.CuisineTags, src => src.CuisineTags.ToList())
+            .Map(dest => dest.DietaryTags, src => src.DietaryTags.ToList());
 
         config.NewConfig<DinnerAggregate, DinnerDetailsResponse>()
             .Map(dest => dest.DinnerId, src => src.Id.Value.ToString())
@@ -54,7 +54,7 @@ public class DiscoveryAndBookingMappingConfig : IRegister
             .Map(dest => dest.AvailableSlots, src => src.AvailableSlots)
             .Map(dest => dest.PricePerSlot, src => src.Pricing == null ? null : src.Pricing.PricePerSlot)
             .Map(dest => dest.PricingVersion, src => src.Pricing == null ? (int?)null : src.Pricing.PricingVersion)
-            .Map(dest => dest.BookingMode, src => src.BookingPolicy.Mode.Name)
+            .Map(dest => dest.BookingMode, src => src.BookingPolicy!.Mode.Name)
             .Map(dest => dest.CancellationPolicy, src => src.CancellationPolicy)
             .Map(dest => dest.DietaryTags, src => src.DietaryTags.Select(t => t.Name).ToList())
             .Map(dest => dest.CuisineTags, src => src.CuisineTags.Select(t => t.Value).ToList());

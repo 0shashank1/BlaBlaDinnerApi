@@ -6,6 +6,7 @@ using MapsterMapper;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BlaBlaDinner.Api.Controllers;
 
@@ -18,6 +19,8 @@ public class DiscoveryController(ISender mediator, IMapper mapper) : ApiControll
     private readonly IMapper _mapper = mapper;
 
     [HttpGet("discovery/dinners")]
+    [ResponseCache(Duration = 15, VaryByQueryKeys = ["*"])]
+    [EnableRateLimiting("DiscoverySearch")]
     public async Task<IActionResult> SearchDinners(
         [FromQuery] double? lat,
         [FromQuery] double? lng,

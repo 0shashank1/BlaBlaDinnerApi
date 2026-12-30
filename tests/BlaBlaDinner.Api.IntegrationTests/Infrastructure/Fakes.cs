@@ -1,4 +1,5 @@
 using BlaBlaDinner.Application.Common.Interfaces.Persistence;
+using BlaBlaDinner.Application.Common.Interfaces.Services;
 using BlaBlaDinner.Domain.Booking.BookingAggregate.Enums;
 using BlaBlaDinner.Domain.Dinner.DinnerAggregate.Enums;
 using BlaBlaDinner.Domain.IdentityAndAccess.UserAccountAggregate;
@@ -337,6 +338,152 @@ public sealed class InMemoryMenuRepository : IMenuRepository
 
         Seed(menu);
         return Task.CompletedTask;
+    }
+}
+
+public sealed class InMemoryDinnerSearchRepository : IDinnerSearchRepository
+{
+    private readonly InMemoryDinnerRepository _dinners;
+    private readonly IDateTimeProvider _clock;
+
+    public InMemoryDinnerSearchRepository(InMemoryDinnerRepository dinners, IDateTimeProvider clock)
+    {
+        _dinners = dinners;
+        _clock = clock;
+    }
+
+    public Task<DinnerSearchPage> SearchPublishedAsync(
+        DinnerSearchCriteria criteria,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(criteria);
+        var now = _clock.UtcNow;
+        IEnumerable<(DinnerRoot Dinner, double DistanceMeters)> items = _dinners.Dinners.Values
+            .Where(d => d.Status == DinnerStatus.Published || d.Status == DinnerStatus.BookingClosed)
+            .Where(d => d.Schedule is not null && d.Schedule.StartAtUtc > now && d.Schedule.BookingClosesAtUtc > now)
+            .Where(d => d.Venue is not null && d.Pricing is not null && d.Capacity is not null)
+            .Select(d =>
+            {
+                var distance = (criteria.Latitude.HasValue && criteria.Longitude.HasValue)
+                    ? HaversineMeters(criteria.Latitude.Value, criteria.Longitude.Value,
+                        d.Venue!.PublicArea.ApproximatePoint.Latitude,
+                        d.Venue.PublicArea.ApproximatePoint.Longitude)
+                    : 0d;
+                return (Dinner: d, DistanceMeters: distance);
+            });
+
+        if (criteria.Latitude.HasValue && criteria.Longitude.HasValue)
+        {
+            items = items.Where(x => x.DistanceMeters <= criteria.RadiusKm * 1000d);
+        }
+
+        if (criteria.FromUtc.HasValue)
+            items = items.Where(x => x.Dinner.Schedule!.StartAtUtc >= criteria.FromUtc.Value);
+        if (criteria.ToUtc.HasValue)
+            items = items.Where(x => x.Dinner.Schedule!.StartAtUtc <= criteria.ToUtc.Value);
+        if (criteria.RequiredSlots.HasValue)
+            items = items.Where(x => x.Dinner.AvailableSlots >= criteria.RequiredSlots.Value);
+        if (criteria.MaxPriceMinorUnits.HasValue)
+            items = items.Where(x => x.Dinner.Pricing!.PricePerSlot.Amount <= criteria.MaxPriceMinorUnits.Value);
+        if (!string.IsNullOrWhiteSpace(criteria.BookingMode))
+            items = items.Where(x => string.Equals(x.Dinner.BookingPolicy!.Mode.Name, criteria.BookingMode, StringComparison.OrdinalIgnoreCase));
+
+        if (criteria.DietaryTags.Count > 0)
+        {
+            var wanted = criteria.DietaryTags.ToHashSet(StringComparer.Ordinal);
+            items = items.Where(x => wanted.All(tag => x.Dinner.DietaryTags.Any(t => t.Name == tag)));
+        }
+
+        if (criteria.CuisineTags.Count > 0)
+        {
+            var wanted = criteria.CuisineTags.ToHashSet(StringComparer.Ordinal);
+            items = items.Where(x => x.Dinner.CuisineTags.Any(t => wanted.Contains(t.Value.ToUpperInvariant())));
+        }
+
+        items = criteria.Sort switch
+        {
+            DinnerSearchSort.Nearest => items
+                .OrderBy(x => x.DistanceMeters)
+                .ThenBy(x => x.Dinner.Schedule!.StartAtUtc)
+                .ThenBy(x => x.Dinner.Id.Value.ToString("D"), StringComparer.Ordinal),
+            DinnerSearchSort.Price => items
+                .OrderBy(x => x.Dinner.Pricing!.PricePerSlot.Amount)
+                .ThenBy(x => x.Dinner.Schedule!.StartAtUtc)
+                .ThenBy(x => x.Dinner.Id.Value.ToString("D"), StringComparer.Ordinal),
+            _ => items
+                .OrderBy(x => x.Dinner.Schedule!.StartAtUtc)
+                .ThenBy(x => x.Dinner.Id.Value.ToString("D"), StringComparer.Ordinal)
+        };
+
+        var list = items.ToList();
+        if (criteria.Cursor is not null)
+        {
+            list = list.SkipWhile(x => !IsAfterCursor(x, criteria.Cursor, criteria.Sort)).ToList();
+        }
+
+        var hasMore = list.Count > criteria.Limit;
+        var page = (hasMore ? list.Take(criteria.Limit) : list).ToList();
+        var next = hasMore && page.Count > 0
+            ? BuildCursor(criteria.Sort, page[^1])
+            : null;
+
+        IReadOnlyList<DinnerSearchProjection> projections = page.Select(x => new DinnerSearchProjection(
+            x.Dinner.Id.Value,
+            x.Dinner.Title.Value,
+            x.DistanceMeters,
+            x.Dinner.Venue!.PublicArea.Locality,
+            x.Dinner.Venue.PublicArea.ApproximatePoint.Latitude,
+            x.Dinner.Venue.PublicArea.ApproximatePoint.Longitude,
+            x.Dinner.Venue.PublicArea.RadiusMeters,
+            x.Dinner.Schedule!.StartAtUtc,
+            x.Dinner.Schedule.TimeZone,
+            x.Dinner.Pricing!.PricePerSlot.Amount,
+            x.Dinner.Pricing.PricePerSlot.Currency,
+            x.Dinner.AvailableSlots,
+            x.Dinner.BookingPolicy!.Mode.Name,
+            x.Dinner.CuisineTags.Select(t => t.Value).ToList(),
+            x.Dinner.DietaryTags.Select(t => t.Name).ToList())).ToList();
+
+        return Task.FromResult(new DinnerSearchPage(projections, next));
+    }
+
+    private static bool IsAfterCursor((DinnerRoot Dinner, double DistanceMeters) x, DinnerSearchCursor cursor, DinnerSearchSort sort)
+    {
+        var id = x.Dinner.Id.Value;
+        var start = x.Dinner.Schedule!.StartAtUtc;
+        return sort switch
+        {
+            DinnerSearchSort.Nearest =>
+                x.DistanceMeters > cursor.DistanceMeters!.Value ||
+                (x.DistanceMeters == cursor.DistanceMeters!.Value && start > cursor.StartAtUtc!.Value) ||
+                (x.DistanceMeters == cursor.DistanceMeters!.Value && start == cursor.StartAtUtc!.Value && string.CompareOrdinal(id.ToString("D"), cursor.DinnerId.ToString("D")) > 0),
+            DinnerSearchSort.Price =>
+                x.Dinner.Pricing!.PricePerSlot.Amount > cursor.PriceMinorUnits!.Value ||
+                (x.Dinner.Pricing.PricePerSlot.Amount == cursor.PriceMinorUnits!.Value && start > cursor.StartAtUtc!.Value) ||
+                (x.Dinner.Pricing.PricePerSlot.Amount == cursor.PriceMinorUnits!.Value && start == cursor.StartAtUtc!.Value && string.CompareOrdinal(id.ToString("D"), cursor.DinnerId.ToString("D")) > 0),
+            _ =>
+                start > cursor.StartAtUtc!.Value ||
+                (start == cursor.StartAtUtc!.Value && string.CompareOrdinal(id.ToString("D"), cursor.DinnerId.ToString("D")) > 0)
+        };
+    }
+
+    private static DinnerSearchCursor BuildCursor(DinnerSearchSort sort, (DinnerRoot Dinner, double DistanceMeters) x) =>
+        new(sort,
+            x.Dinner.Schedule!.StartAtUtc,
+            sort == DinnerSearchSort.Nearest ? x.DistanceMeters : null,
+            sort == DinnerSearchSort.Price ? x.Dinner.Pricing!.PricePerSlot.Amount : null,
+            x.Dinner.Id.Value);
+
+    private static double HaversineMeters(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double R = 6371000;
+        static double ToRad(double d) => d * (Math.PI / 180);
+        var dLat = ToRad(lat2 - lat1);
+        var dLon = ToRad(lon2 - lon1);
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(ToRad(lat1)) * Math.Cos(ToRad(lat2)) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
     }
 }
 

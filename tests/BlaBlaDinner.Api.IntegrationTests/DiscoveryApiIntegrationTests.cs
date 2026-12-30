@@ -82,6 +82,137 @@ public sealed class DiscoveryApiIntegrationTests(ApiFactory factory) : IClassFix
     }
 
     [Fact]
+    public async Task SearchDinners_UsesKeysetCursorWithoutDuplicatesOrGaps()
+    {
+        _factory.Reset();
+        var hostId = _factory.SeedUser(roles: [Role.Host]);
+        using var client = _factory.CreateClient();
+        var token = _factory.CreateToken(hostId, "HOST");
+
+        var first = await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "First dinner", startInHours: 24, latitude: 17.413, longitude: 78.448);
+        var second = await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "Second dinner", startInHours: 48, latitude: 17.430, longitude: 78.410);
+        var third = await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "Third dinner", startInHours: 72, latitude: 17.440, longitude: 78.350);
+
+        var seen = new List<Guid>();
+        string? cursor = null;
+        int pages = 0;
+        do
+        {
+            var url = "/api/v1/discovery/dinners?lat=17.385&lng=78.486&radiusKm=25&sort=nearest&limit=2" +
+                      (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor));
+            using var response = await client.SendAsync(HttpHelpers.Get(url));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = await HttpHelpers.ReadJsonAsync(response);
+            var results = json.RootElement.GetProperty("results").EnumerateArray().ToList();
+            Assert.True(results.Count > 0 && results.Count <= 2);
+            seen.AddRange(results.Select(result => result.GetProperty("dinnerId").GetGuid()));
+            cursor = json.RootElement.GetProperty("page").GetProperty("nextCursor").GetString();
+            pages++;
+        }
+        while (cursor is not null && pages < 10);
+
+        Assert.Null(cursor);
+        Assert.Equal(3, seen.Count);
+        Assert.Equal(new[] { first, second, third }, seen);
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task SearchDinners_AppliesPriceDietaryAndDateFilters()
+    {
+        _factory.Reset();
+        var hostId = _factory.SeedUser(roles: [Role.Host]);
+        using var client = _factory.CreateClient();
+        var token = _factory.CreateToken(hostId, "HOST");
+
+        var affordable = await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "Affordable dinner", dietaryTags: ["VEGETARIAN"], priceAmount: 1500, startInHours: 24);
+        await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "Expensive dinner", dietaryTags: ["VEGETARIAN"], priceAmount: 9000, startInHours: 48);
+        await DinnerTestData.CreatePublishedDinnerAsync(
+            client, token, "Non-veg dinner", dietaryTags: ["NON_VEGETARIAN"], priceAmount: 1500, startInHours: 72);
+
+        var url = "/api/v1/discovery/dinners?maxPrice=2000&dietary=VEGETARIAN&from=" +
+                  Uri.EscapeDataString(DateTime.UtcNow.AddHours(12).ToString("O")) + "&limit=10";
+        using var response = await client.SendAsync(HttpHelpers.Get(url));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await HttpHelpers.ReadJsonAsync(response);
+        var result = Assert.Single(json.RootElement.GetProperty("results").EnumerateArray());
+        Assert.Equal(affordable, result.GetProperty("dinnerId").GetGuid());
+    }
+
+    [Fact]
+    public async Task SearchDinners_WithInvalidCursorOrMismatchedSort_Returns400()
+    {
+        _factory.Reset();
+        using var client = _factory.CreateClient();
+
+        using var invalid = await client.SendAsync(HttpHelpers.Get(
+            "/api/v1/discovery/dinners?cursor=not-a-valid-cursor"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Contains(
+            await HttpHelpers.ReadValidationFieldsAsync(invalid),
+            field => field == "Discovery.Cursor");
+
+        using var mismatch = await client.SendAsync(HttpHelpers.Get(
+            "/api/v1/discovery/dinners?sort=price&cursor=" +
+            Uri.EscapeDataString(Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+                "{\"sort\":\"soonest\",\"startAtUtc\":\"2027-01-01T00:00:00Z\",\"dinnerId\":\"11111111-1111-4111-8111-111111111111\"}")))));
+        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
+        Assert.Contains(
+            await HttpHelpers.ReadValidationFieldsAsync(mismatch),
+            field => field == "Discovery.Cursor");
+    }
+
+    [Fact]
+    public async Task SearchDinners_WithNearestSortWithoutPoint_Returns400()
+    {
+        _factory.Reset();
+        using var client = _factory.CreateClient();
+
+        using var response = await client.SendAsync(HttpHelpers.Get("/api/v1/discovery/dinners?sort=nearest"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(
+            await HttpHelpers.ReadValidationFieldsAsync(response),
+            field => field == "Discovery.Sort");
+    }
+
+    [Fact]
+    public async Task SearchDinners_WithInvalidLimitOrRadius_Returns400()
+    {
+        _factory.Reset();
+        using var client = _factory.CreateClient();
+
+        using var limit = await client.SendAsync(HttpHelpers.Get("/api/v1/discovery/dinners?limit=101"));
+        Assert.Equal(HttpStatusCode.BadRequest, limit.StatusCode);
+        Assert.Contains(
+            await HttpHelpers.ReadValidationFieldsAsync(limit),
+            field => field == "Discovery.Limit");
+
+        using var radius = await client.SendAsync(HttpHelpers.Get("/api/v1/discovery/dinners?radiusKm=201"));
+        Assert.Equal(HttpStatusCode.BadRequest, radius.StatusCode);
+        Assert.Contains(
+            await HttpHelpers.ReadValidationFieldsAsync(radius),
+            field => field == "Discovery.RadiusKm");
+    }
+
+    [Fact]
+    public async Task SearchDinners_SetsShortCacheControlHeader()
+    {
+        _factory.Reset();
+        using var client = _factory.CreateClient();
+
+        using var response = await client.SendAsync(HttpHelpers.Get("/api/v1/discovery/dinners"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("public, max-age=15", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
     public async Task GetDinnerDetails_IsAnonymousAndReturnsPublishedDinner()
     {
         _factory.Reset();
